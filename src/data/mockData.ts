@@ -1,15 +1,4 @@
-import type { Delivery, Driver, Vehicle, Route, Incident, DashboardStats } from '../types/dashboard';
-
-export const INITIAL_STATS: DashboardStats = {
-  activeDeliveries: 42,
-  activeDeliveriesTrend: '+12% from last hour',
-  pendingOrders: 18,
-  pendingOrdersTrend: '6 high priority awaiting dispatch',
-  availableDrivers: 9,
-  totalDrivers: 24,
-  delayedDeliveries: 4,
-  delayedDeliveriesTrend: '-2 resolved recently',
-};
+import type { Delivery, Driver, Vehicle, Route, Incident } from '../types/dashboard';
 
 export const MOCK_DELIVERIES: Delivery[] = [
   {

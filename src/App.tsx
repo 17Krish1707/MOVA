@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { StatCards } from './components/dashboard/StatCards';
@@ -35,8 +35,7 @@ import {
   MOCK_DRIVERS, 
   MOCK_VEHICLES, 
   MOCK_ROUTES, 
-  MOCK_INCIDENTS, 
-  INITIAL_STATS 
+  MOCK_INCIDENTS 
 } from './data/mockData';
 
 export const App: React.FC = () => {
@@ -66,7 +65,6 @@ export const App: React.FC = () => {
   const [vehicles] = useState<Vehicle[]>(MOCK_VEHICLES);
   const [routes] = useState<Route[]>(MOCK_ROUTES);
   const [incidents, setIncidents] = useState<Incident[]>(MOCK_INCIDENTS);
-  const [stats, setStats] = useState<DashboardStats>(INITIAL_STATS);
 
   // Initial fetch of delivery manifests from the backend API
   useEffect(() => {
@@ -88,18 +86,49 @@ export const App: React.FC = () => {
     fetchDeliveries();
   }, []);
 
-  // Update dynamic dashboard stats when deliveries array changes
-  useEffect(() => {
-    const pendingCount = deliveries.filter((d) => d.status === 'pending').length;
-    const activeCount = deliveries.filter((d) => d.status === 'in_transit').length;
-    const delayedCount = deliveries.filter((d) => d.status === 'delayed').length;
+  // Derive dynamic dashboard statistics directly from deliveries
+  const stats = useMemo<DashboardStats>(() => {
+    let pendingDeliveries = 0;
+    let inTransitDeliveries = 0;
+    let delayedDeliveries = 0;
+    let deliveredDeliveries = 0;
+    let cancelledDeliveries = 0;
 
-    setStats((prev) => ({
-      ...prev,
-      pendingOrders: pendingCount,
-      activeDeliveries: activeCount,
-      delayedDeliveries: delayedCount,
-    }));
+    for (const delivery of deliveries) {
+      switch (delivery.status) {
+        case 'pending':
+          pendingDeliveries += 1;
+          break;
+        case 'in_transit':
+          inTransitDeliveries += 1;
+          break;
+        case 'delayed':
+          delayedDeliveries += 1;
+          break;
+        case 'delivered':
+          deliveredDeliveries += 1;
+          break;
+        case 'cancelled':
+          cancelledDeliveries += 1;
+          break;
+      }
+    }
+
+    const activeDeliveries = pendingDeliveries + inTransitDeliveries + delayedDeliveries;
+    const totalNonCancelled = deliveries.length - cancelledDeliveries;
+    const completionRate =
+      totalNonCancelled > 0
+        ? Math.round((deliveredDeliveries / totalNonCancelled) * 100)
+        : 0;
+
+    return {
+      activeDeliveries,
+      pendingDeliveries,
+      delayedDeliveries,
+      deliveredDeliveries,
+      totalNonCancelled,
+      completionRate,
+    };
   }, [deliveries]);
 
   // MUTATION 1: CREATE DELIVERY
@@ -235,7 +264,7 @@ export const App: React.FC = () => {
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        pendingOrdersCount={stats.pendingOrders}
+        pendingOrdersCount={stats.pendingDeliveries}
         incidentsCount={incidents.filter((i) => !i.resolved).length}
         isOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
@@ -275,7 +304,7 @@ export const App: React.FC = () => {
           {activeTab === 'overview' && (
             <>
               {/* Key Metrics Cards */}
-              <StatCards stats={stats} />
+              <StatCards stats={stats} isLoading={isLoading} error={error} />
 
               {/* Deliveries Table */}
               {isLoading ? (

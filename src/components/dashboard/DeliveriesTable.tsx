@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import type { Delivery, DeliveryStatus } from '../../types/dashboard';
 import { Badge } from '../common/Badge';
 import { 
@@ -30,18 +30,25 @@ export const DeliveriesTable: React.FC<DeliveriesTableProps> = ({
 }) => {
   const [selectedFilter, setSelectedFilter] = useState<DeliveryStatus | 'all'>('all');
 
-  // Filter deliveries based on tab selection and global search query
-  const filteredDeliveries = deliveries.filter((item) => {
-    const matchesFilter = selectedFilter === 'all' || item.status === selectedFilter;
-    const matchesSearch = searchQuery === '' ||
-      item.trackingCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.customerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.destinationAddress.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.destinationCity.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.driverName && item.driverName.toLowerCase().includes(searchQuery.toLowerCase()));
+  // Filter and sort deliveries (newest first) without mutating the source array
+  const filteredDeliveries = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
 
-    return matchesFilter && matchesSearch;
-  });
+    return deliveries
+      .filter((item) => {
+        const matchesFilter = selectedFilter === 'all' || item.status === selectedFilter;
+        const matchesSearch =
+          query === '' ||
+          item.trackingCode.toLowerCase().includes(query) ||
+          item.customerName.toLowerCase().includes(query) ||
+          item.destinationAddress.toLowerCase().includes(query) ||
+          item.destinationCity.toLowerCase().includes(query) ||
+          (item.driverName && item.driverName.toLowerCase().includes(query));
+
+        return matchesFilter && matchesSearch;
+      })
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [deliveries, selectedFilter, searchQuery]);
 
   const filterTabs: { id: DeliveryStatus | 'all'; label: string; count: number }[] = [
     { id: 'all', label: 'All Orders', count: deliveries.length },
@@ -135,7 +142,9 @@ export const DeliveriesTable: React.FC<DeliveriesTableProps> = ({
             {filteredDeliveries.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-12 text-center text-slate-500 text-sm">
-                  No matching deliveries found. Try adjusting your filters or search query.
+                  {deliveries.length === 0
+                    ? 'No deliveries exist yet. Create your first delivery order to get started.'
+                    : 'No matching deliveries found. Try adjusting your filters or search query.'}
                 </td>
               </tr>
             ) : (

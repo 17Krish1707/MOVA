@@ -70,13 +70,11 @@ export interface Incident {
 
 export interface DashboardStats {
   activeDeliveries: number;
-  activeDeliveriesTrend: string;
-  pendingOrders: number;
-  pendingOrdersTrend: string;
-  availableDrivers: number;
-  totalDrivers: number;
+  pendingDeliveries: number;
   delayedDeliveries: number;
-  delayedDeliveriesTrend: string;
+  deliveredDeliveries: number;
+  totalNonCancelled: number;
+  completionRate: number;
 }
 
 export type NavigationTab = 'overview' | 'orders' | 'drivers' | 'vehicles' | 'routes' | 'incidents';
