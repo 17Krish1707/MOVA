@@ -34,6 +34,9 @@ export interface Driver {
   rating: number;
   batteryPercent: number;
   currentLocationName: string;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Vehicle {

@@ -2,6 +2,7 @@ import express, { Application } from 'express';
 import cors from 'cors';
 import healthRouter from './routes/health.router';
 import deliveryRouter from './routes/delivery.router';
+import driverRouter from './routes/driver.router';
 import { notFoundHandler, errorHandler } from './middleware';
 
 const app: Application = express();
@@ -13,6 +14,7 @@ app.use(express.json());
 // 2. Primary API Routes
 app.use('/api', healthRouter);
 app.use('/api/deliveries', deliveryRouter);
+app.use('/api/drivers', driverRouter);
 
 // 3. 404 Catch-All Middleware for Unmatched Routes
 app.use(notFoundHandler);

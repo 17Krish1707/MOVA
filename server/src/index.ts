@@ -3,6 +3,7 @@ import app from './app';
 import { connectDB } from './config/db';
 import { ensureSafeUniqueTrackingCodeIndex } from './config/dbSafety';
 import { seedInitialDeliveriesIfEmpty } from './controllers/delivery.controller';
+import { Driver } from './models/driver.model';
 
 dotenv.config();
 
@@ -22,7 +23,10 @@ const startServer = async () => {
         process.exit(1);
       }
 
-      // 2. Seed initial deliveries if database collection is empty
+      // 2. Ensure Driver collection indexes (including unique phone index) are created/verified
+      await Driver.createIndexes();
+
+      // 3. Seed initial deliveries if database collection is empty
       await seedInitialDeliveriesIfEmpty();
     } else {
       if (isProduction) {

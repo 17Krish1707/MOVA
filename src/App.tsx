@@ -11,15 +11,22 @@ import { DeliveryDetailsModal } from './components/dashboard/DeliveryDetailsModa
 import { CreateDeliveryModal } from './components/dashboard/CreateDeliveryModal';
 import { EditDeliveryModal } from './components/dashboard/EditDeliveryModal';
 import { DeleteConfirmationDialog } from './components/dashboard/DeleteConfirmationDialog';
+import { DriverFormModal } from './components/dashboard/DriverFormModal';
+import { DriverDetailsModal } from './components/dashboard/DriverDetailsModal';
 import { NotificationToast, type ToastMessage } from './components/common/NotificationToast';
 
 import { 
   getDeliveries, 
   createDelivery, 
   updateDelivery, 
-  deleteDelivery 
+  deleteDelivery,
+  getDrivers,
+  createDriver,
+  updateDriver,
+  deactivateDriver,
 } from './api';
 import type { CreateDeliveryInput, UpdateDeliveryInput } from './api/deliveryApi';
+import type { CreateDriverInput, UpdateDriverInput } from './api/driverApi';
 import type { 
   NavigationTab, 
   Delivery, 
@@ -32,7 +39,6 @@ import type {
 } from './types/dashboard';
 
 import { 
-  MOCK_DRIVERS, 
   MOCK_VEHICLES, 
   MOCK_ROUTES, 
   MOCK_INCIDENTS 
@@ -60,8 +66,18 @@ export const App: React.FC = () => {
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  // Local static telematics state
-  const [drivers] = useState<Driver[]>(MOCK_DRIVERS);
+  // Driver data state (MongoDB-backed)
+  const [drivers, setDrivers] = useState<Driver[]>([]);
+  const [isDriversLoading, setIsDriversLoading] = useState<boolean>(true);
+  const [driversError, setDriversError] = useState<string | null>(null);
+  const [selectedDriver, setSelectedDriver] = useState<Driver | null>(null);
+  const [isDriverFormOpen, setIsDriverFormOpen] = useState<boolean>(false);
+  const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
+  const [isDriverSubmitting, setIsDriverSubmitting] = useState<boolean>(false);
+  const [driverMutationError, setDriverMutationError] = useState<string | null>(null);
+  const [togglingDriverId, setTogglingDriverId] = useState<string | null>(null);
+
+  // Local static telematics state (Vehicles, Routes, Incidents)
   const [vehicles] = useState<Vehicle[]>(MOCK_VEHICLES);
   const [routes] = useState<Route[]>(MOCK_ROUTES);
   const [incidents, setIncidents] = useState<Incident[]>(MOCK_INCIDENTS);
@@ -84,6 +100,25 @@ export const App: React.FC = () => {
     };
 
     fetchDeliveries();
+  }, []);
+
+  const fetchDrivers = async () => {
+    try {
+      setIsDriversLoading(true);
+      setDriversError(null);
+      const data = await getDrivers();
+      setDrivers(data);
+    } catch (err: unknown) {
+      console.error('Failed to fetch drivers:', err);
+      const message = err instanceof Error ? err.message : 'Failed to load drivers from server.';
+      setDriversError(message);
+    } finally {
+      setIsDriversLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDrivers();
   }, []);
 
   // Derive dynamic dashboard statistics directly from deliveries
@@ -251,6 +286,74 @@ export const App: React.FC = () => {
     }
   };
 
+  // DRIVER MUTATIONS
+  const handleSaveDriver = async (input: CreateDriverInput | UpdateDriverInput) => {
+    try {
+      setIsDriverSubmitting(true);
+      setDriverMutationError(null);
+
+      if (editingDriver) {
+        const updated = await updateDriver(editingDriver.id, input as UpdateDriverInput);
+        setDrivers((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+        if (selectedDriver && selectedDriver.id === updated.id) {
+          setSelectedDriver(updated);
+        }
+        setEditingDriver(null);
+        setIsDriverFormOpen(false);
+        setToast({
+          type: 'success',
+          title: 'Driver Updated',
+          message: `${updated.name} profile updated in MongoDB.`,
+        });
+      } else {
+        const created = await createDriver(input as CreateDriverInput);
+        setDrivers((prev) => [created, ...prev]);
+        setIsDriverFormOpen(false);
+        setToast({
+          type: 'success',
+          title: 'Driver Registered',
+          message: `${created.name} added to fleet in MongoDB.`,
+        });
+      }
+    } catch (err: unknown) {
+      console.error('Save driver error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to save driver.';
+      setDriverMutationError(message);
+    } finally {
+      setIsDriverSubmitting(false);
+    }
+  };
+
+  const handleToggleDriverActive = async (driver: Driver) => {
+    try {
+      setTogglingDriverId(driver.id);
+      const updated = driver.isActive
+        ? await deactivateDriver(driver.id)
+        : await updateDriver(driver.id, { isActive: true, status: 'available' });
+
+      setDrivers((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      if (selectedDriver && selectedDriver.id === updated.id) {
+        setSelectedDriver(updated);
+      }
+
+      setToast({
+        type: 'success',
+        title: updated.isActive ? 'Driver Activated' : 'Driver Deactivated',
+        message: `${updated.name} is now ${updated.isActive ? 'active' : 'inactive (offline)'}.`,
+      });
+    } catch (err: unknown) {
+      console.error('Toggle driver active error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to update driver status.';
+      setToast({
+        type: 'error',
+        title: 'Driver Update Failed',
+        message,
+      });
+    } finally {
+      setTogglingDriverId(null);
+    }
+  };
+
   // Helper to mark incident resolved
   const handleResolveIncident = (id: string) => {
     setIncidents((prev) =>
@@ -338,7 +441,25 @@ export const App: React.FC = () => {
               )}
 
               {/* Driver Status Fleet Overview */}
-              <DriverStatus drivers={drivers} />
+              <DriverStatus
+                drivers={drivers}
+                isLoading={isDriversLoading}
+                error={driversError}
+                onRetry={fetchDrivers}
+                onAddDriver={() => {
+                  setEditingDriver(null);
+                  setDriverMutationError(null);
+                  setIsDriverFormOpen(true);
+                }}
+                onEditDriver={(driver) => {
+                  setEditingDriver(driver);
+                  setDriverMutationError(null);
+                  setIsDriverFormOpen(true);
+                }}
+                onSelectDriver={(driver) => setSelectedDriver(driver)}
+                onToggleActive={handleToggleDriverActive}
+                togglingDriverId={togglingDriverId}
+              />
             </>
           )}
 
@@ -375,7 +496,25 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'drivers' && (
-            <DriverStatus drivers={drivers} />
+            <DriverStatus
+              drivers={drivers}
+              isLoading={isDriversLoading}
+              error={driversError}
+              onRetry={fetchDrivers}
+              onAddDriver={() => {
+                setEditingDriver(null);
+                setDriverMutationError(null);
+                setIsDriverFormOpen(true);
+              }}
+              onEditDriver={(driver) => {
+                setEditingDriver(driver);
+                setDriverMutationError(null);
+                setIsDriverFormOpen(true);
+              }}
+              onSelectDriver={(driver) => setSelectedDriver(driver)}
+              onToggleActive={handleToggleDriverActive}
+              togglingDriverId={togglingDriverId}
+            />
           )}
 
           {activeTab === 'vehicles' && (
@@ -450,7 +589,34 @@ export const App: React.FC = () => {
         error={mutationError}
       />
 
-      {/* 5. Notification Toast for Mutation Results */}
+      {/* 5. Driver Details Slide-over Drawer */}
+      <DriverDetailsModal
+        driver={selectedDriver}
+        onClose={() => setSelectedDriver(null)}
+        onEdit={(driver) => {
+          setEditingDriver(driver);
+          setDriverMutationError(null);
+          setIsDriverFormOpen(true);
+        }}
+        onToggleActive={handleToggleDriverActive}
+        isTogglingActive={selectedDriver !== null && togglingDriverId === selectedDriver.id}
+      />
+
+      {/* 6. Create / Edit Driver Modal */}
+      <DriverFormModal
+        isOpen={isDriverFormOpen}
+        driver={editingDriver}
+        onClose={() => {
+          setIsDriverFormOpen(false);
+          setEditingDriver(null);
+          setDriverMutationError(null);
+        }}
+        onSubmit={handleSaveDriver}
+        isSubmitting={isDriverSubmitting}
+        serverError={driverMutationError}
+      />
+
+      {/* 7. Notification Toast for Mutation Results */}
       <NotificationToast
         toast={toast}
         onClose={() => setToast(null)}

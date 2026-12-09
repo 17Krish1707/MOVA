@@ -1,4 +1,4 @@
-import type { Delivery, Driver, Vehicle, Route, Incident } from '../types/dashboard';
+import type { Delivery, Vehicle, Route, Incident } from '../types/dashboard';
 
 export const MOCK_DELIVERIES: Delivery[] = [
   {
@@ -135,87 +135,6 @@ export const MOCK_DELIVERIES: Delivery[] = [
     packagesCount: 2,
     weightKg: 6.4,
     createdAt: '2026-08-07 13:15',
-  },
-];
-
-export const MOCK_DRIVERS: Driver[] = [
-  {
-    id: 'DRV-101',
-    name: 'Marcus Vance',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250',
-    phone: '+1 (555) 111-2233',
-    status: 'on_delivery',
-    vehicleId: 'VEH-01',
-    vehiclePlate: 'EV-492-MV',
-    completedDeliveriesToday: 14,
-    rating: 4.9,
-    batteryPercent: 78,
-    currentLocationName: 'Metro Central (Zone 3)',
-  },
-  {
-    id: 'DRV-102',
-    name: 'Elena Rostova',
-    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=250',
-    phone: '+1 (555) 222-3344',
-    status: 'on_delivery',
-    vehicleId: 'VEH-02',
-    vehiclePlate: 'EV-108-ER',
-    completedDeliveriesToday: 11,
-    rating: 4.8,
-    batteryPercent: 62,
-    currentLocationName: 'Tech District (North Exp)',
-  },
-  {
-    id: 'DRV-103',
-    name: 'Aisha Patel',
-    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&q=80&w=250',
-    phone: '+1 (555) 333-4455',
-    status: 'available',
-    vehicleId: 'VEH-03',
-    vehiclePlate: 'CB-881-AP',
-    completedDeliveriesToday: 18,
-    rating: 5.0,
-    batteryPercent: 92,
-    currentLocationName: 'Hub 4 Staging Depot',
-  },
-  {
-    id: 'DRV-104',
-    name: 'Carlos Mendez',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250',
-    phone: '+1 (555) 444-5566',
-    status: 'on_delivery',
-    vehicleId: 'VEH-04',
-    vehiclePlate: 'TRK-502-CM',
-    completedDeliveriesToday: 9,
-    rating: 4.7,
-    batteryPercent: 45,
-    currentLocationName: 'Medical Center Sector',
-  },
-  {
-    id: 'DRV-105',
-    name: 'Liam O\'Connor',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=250',
-    phone: '+1 (555) 555-6677',
-    status: 'on_delivery',
-    vehicleId: 'VEH-05',
-    vehiclePlate: 'EV-339-LO',
-    completedDeliveriesToday: 8,
-    rating: 4.85,
-    batteryPercent: 54,
-    currentLocationName: 'Bay Area Access Rd',
-  },
-  {
-    id: 'DRV-106',
-    name: 'Sophia Chen',
-    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=250',
-    phone: '+1 (555) 666-7788',
-    status: 'available',
-    vehicleId: 'VEH-06',
-    vehiclePlate: 'CB-712-SC',
-    completedDeliveriesToday: 16,
-    rating: 4.95,
-    batteryPercent: 88,
-    currentLocationName: 'Hub 4 Staging Depot',
   },
 ];
 
