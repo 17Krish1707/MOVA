@@ -16,6 +16,8 @@ import { DriverDetailsModal } from './components/dashboard/DriverDetailsModal';
 import { VehicleFormModal } from './components/dashboard/VehicleFormModal';
 import { VehicleDetailsModal } from './components/dashboard/VehicleDetailsModal';
 import { DispatchModal } from './components/dashboard/DispatchModal';
+import { IncidentFormModal } from './components/dashboard/IncidentFormModal';
+import { IncidentDetailsModal } from './components/dashboard/IncidentDetailsModal';
 import { NotificationToast, type ToastMessage } from './components/common/NotificationToast';
 
 import { 
@@ -33,6 +35,10 @@ import {
   createVehicle,
   updateVehicle,
   deactivateVehicle,
+  getIncidents,
+  createIncident,
+  updateIncident,
+  resolveIncident,
 } from './api';
 import type {
   AssignDeliveryInput,
@@ -41,6 +47,7 @@ import type {
 } from './api/deliveryApi';
 import type { CreateDriverInput, UpdateDriverInput } from './api/driverApi';
 import type { CreateVehicleInput, UpdateVehicleInput } from './api/vehicleApi';
+import type { CreateIncidentInput, UpdateIncidentInput } from './api/incidentApi';
 import type { 
   NavigationTab, 
   Delivery, 
@@ -53,8 +60,7 @@ import type {
 } from './types/dashboard';
 
 import { 
-  MOCK_ROUTES, 
-  MOCK_INCIDENTS 
+  MOCK_ROUTES
 } from './data/mockData';
 
 export const App: React.FC = () => {
@@ -105,9 +111,19 @@ export const App: React.FC = () => {
   const [vehicleMutationError, setVehicleMutationError] = useState<string | null>(null);
   const [togglingVehicleId, setTogglingVehicleId] = useState<string | null>(null);
 
-  // Local static telematics state (Routes, Incidents)
+  // Incident data state (MongoDB-backed)
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [isIncidentsLoading, setIsIncidentsLoading] = useState<boolean>(true);
+  const [incidentsError, setIncidentsError] = useState<string | null>(null);
+  const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
+  const [isIncidentFormOpen, setIsIncidentFormOpen] = useState<boolean>(false);
+  const [editingIncident, setEditingIncident] = useState<Incident | null>(null);
+  const [isIncidentSubmitting, setIsIncidentSubmitting] = useState<boolean>(false);
+  const [incidentMutationError, setIncidentMutationError] = useState<string | null>(null);
+  const [resolvingIncidentId, setResolvingIncidentId] = useState<string | null>(null);
+
+  // Local static telematics state (Routes)
   const [routes] = useState<Route[]>(MOCK_ROUTES);
-  const [incidents, setIncidents] = useState<Incident[]>(MOCK_INCIDENTS);
 
   // Initial fetch of delivery manifests from the backend API
   useEffect(() => {
@@ -165,6 +181,25 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     fetchVehicles();
+  }, []);
+
+  const fetchIncidents = async () => {
+    try {
+      setIsIncidentsLoading(true);
+      setIncidentsError(null);
+      const data = await getIncidents();
+      setIncidents(data);
+    } catch (err: unknown) {
+      console.error('Failed to fetch incidents:', err);
+      const message = err instanceof Error ? err.message : 'Failed to load incidents from server.';
+      setIncidentsError(message);
+    } finally {
+      setIsIncidentsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchIncidents();
   }, []);
 
   // Derive dynamic dashboard statistics directly from deliveries
@@ -526,11 +561,71 @@ export const App: React.FC = () => {
     }
   };
 
-  // Helper to mark incident resolved
-  const handleResolveIncident = (id: string) => {
-    setIncidents((prev) =>
-      prev.map((inc) => (inc.id === id ? { ...inc, resolved: true } : inc))
-    );
+  // INCIDENT MUTATIONS
+  const handleSaveIncident = async (input: CreateIncidentInput | UpdateIncidentInput) => {
+    try {
+      setIsIncidentSubmitting(true);
+      setIncidentMutationError(null);
+
+      if (editingIncident) {
+        const updated = await updateIncident(editingIncident.id, input as UpdateIncidentInput);
+        setIncidents((prev) => prev.map((inc) => (inc.id === updated.id ? updated : inc)));
+        if (selectedIncident && selectedIncident.id === updated.id) {
+          setSelectedIncident(updated);
+        }
+        setEditingIncident(null);
+        setIsIncidentFormOpen(false);
+        setToast({
+          type: 'success',
+          title: 'Incident Updated',
+          message: `Incident report updated in MongoDB.`,
+        });
+      } else {
+        const created = await createIncident(input as CreateIncidentInput);
+        setIncidents((prev) => [created, ...prev]);
+        setIsIncidentFormOpen(false);
+        setToast({
+          type: 'success',
+          title: 'Incident Reported',
+          message: `${created.type} logged to MongoDB.`,
+        });
+      }
+    } catch (err: unknown) {
+      console.error('Save incident error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to save incident.';
+      setIncidentMutationError(message);
+    } finally {
+      setIsIncidentSubmitting(false);
+    }
+  };
+
+  const handleResolveIncident = async (id: string, resolutionNotes?: string) => {
+    try {
+      setResolvingIncidentId(id);
+      const resolved = await resolveIncident(
+        id,
+        resolutionNotes ? { resolutionNotes } : undefined
+      );
+      setIncidents((prev) => prev.map((inc) => (inc.id === resolved.id ? resolved : inc)));
+      if (selectedIncident && selectedIncident.id === resolved.id) {
+        setSelectedIncident(resolved);
+      }
+      setToast({
+        type: 'success',
+        title: 'Incident Resolved',
+        message: `${resolved.type} marked as resolved.`,
+      });
+    } catch (err: unknown) {
+      console.error('Resolve incident error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to resolve incident.';
+      setToast({
+        type: 'error',
+        title: 'Resolution Failed',
+        message,
+      });
+    } finally {
+      setResolvingIncidentId(null);
+    }
   };
 
   return (
@@ -726,9 +821,24 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'incidents' && (
-            <IncidentsView 
-              incidents={incidents} 
-              onResolveIncident={handleResolveIncident} 
+            <IncidentsView
+              incidents={incidents}
+              isLoading={isIncidentsLoading}
+              error={incidentsError}
+              onRetry={fetchIncidents}
+              onCreateIncident={() => {
+                setEditingIncident(null);
+                setIncidentMutationError(null);
+                setIsIncidentFormOpen(true);
+              }}
+              onEditIncident={(incident) => {
+                setEditingIncident(incident);
+                setIncidentMutationError(null);
+                setIsIncidentFormOpen(true);
+              }}
+              onSelectIncident={(incident) => setSelectedIncident(incident)}
+              onResolveIncident={(id) => handleResolveIncident(id)}
+              resolvingIncidentId={resolvingIncidentId}
             />
           )}
         </main>
@@ -864,7 +974,35 @@ export const App: React.FC = () => {
         serverError={vehicleMutationError}
       />
 
-      {/* 9. Notification Toast for Mutation Results */}
+      {/* 9. Incident Details Slide-over Drawer */}
+      <IncidentDetailsModal
+        incident={selectedIncident}
+        onClose={() => setSelectedIncident(null)}
+        onEdit={(incident) => {
+          setEditingIncident(incident);
+          setIncidentMutationError(null);
+          setIsIncidentFormOpen(true);
+        }}
+        onResolve={handleResolveIncident}
+        isResolving={selectedIncident !== null && resolvingIncidentId === selectedIncident.id}
+      />
+
+      {/* 10. Create / Edit Incident Modal */}
+      <IncidentFormModal
+        isOpen={isIncidentFormOpen}
+        incident={editingIncident}
+        deliveries={deliveries}
+        onClose={() => {
+          setIsIncidentFormOpen(false);
+          setEditingIncident(null);
+          setIncidentMutationError(null);
+        }}
+        onSubmit={handleSaveIncident}
+        isSubmitting={isIncidentSubmitting}
+        serverError={incidentMutationError}
+      />
+
+      {/* 11. Notification Toast for Mutation Results */}
       <NotificationToast
         toast={toast}
         onClose={() => setToast(null)}

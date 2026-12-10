@@ -1,4 +1,4 @@
-import type { Delivery, Route, Incident } from '../types/dashboard';
+import type { Delivery, Route } from '../types/dashboard';
 
 export const MOCK_DELIVERIES: Delivery[] = [
   {
@@ -168,28 +168,5 @@ export const MOCK_ROUTES: Route[] = [
     completedStops: 9,
     estimatedDistanceKm: 54.2,
     status: 'in_progress',
-  },
-];
-
-export const MOCK_INCIDENTS: Incident[] = [
-  {
-    id: 'INC-701',
-    deliveryId: 'DEL-8902',
-    trackingCode: 'MOVA-8902-Y',
-    type: 'Traffic Delay',
-    severity: 'medium',
-    description: 'Highway exit blockage on North Express due to emergency roadwork.',
-    timestamp: '13:42',
-    resolved: false,
-  },
-  {
-    id: 'INC-702',
-    deliveryId: 'DEL-8907',
-    trackingCode: 'MOVA-8907-D',
-    type: 'Traffic Delay',
-    severity: 'high',
-    description: 'Heavy congestion near Bay Bridge corridor. Driver rerouting via 4th St.',
-    timestamp: '13:50',
-    resolved: false,
   },
 ];

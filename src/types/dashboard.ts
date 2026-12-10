@@ -69,15 +69,30 @@ export interface Route {
   status: 'in_progress' | 'scheduled' | 'completed';
 }
 
+export type IncidentCategory =
+  | 'Traffic Delay'
+  | 'Customer Unavailable'
+  | 'Vehicle Malfunction'
+  | 'Address Error';
+
+export type IncidentSeverity = 'low' | 'medium' | 'high';
+
+export type IncidentStatus = 'open' | 'resolved';
+
 export interface Incident {
   id: string;
-  deliveryId: string;
-  trackingCode: string;
-  type: 'Traffic Delay' | 'Customer Unavailable' | 'Vehicle Malfunction' | 'Address Error';
-  severity: 'low' | 'medium' | 'high';
+  deliveryId: string | null;
+  trackingCode: string | null;
+  type: IncidentCategory;
+  severity: IncidentSeverity;
   description: string;
-  timestamp: string;
+  status: IncidentStatus;
   resolved: boolean;
+  timestamp: string;
+  resolutionNotes?: string;
+  resolvedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface DashboardStats {
