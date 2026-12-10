@@ -1,6 +1,6 @@
 import React from 'react';
 import { DeliveryForm } from './DeliveryForm';
-import type { Delivery, Driver } from '../../types/dashboard';
+import type { Delivery } from '../../types/dashboard';
 import type { CreateDeliveryInput, UpdateDeliveryInput } from '../../api/deliveryApi';
 import { X, Edit3 } from 'lucide-react';
 
@@ -11,7 +11,6 @@ interface EditDeliveryModalProps {
   onSubmit: (data: CreateDeliveryInput | UpdateDeliveryInput) => Promise<void>;
   isSubmitting: boolean;
   serverError?: string | null;
-  availableDrivers?: Driver[];
 }
 
 export const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
@@ -21,7 +20,6 @@ export const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
   onSubmit,
   isSubmitting,
   serverError,
-  availableDrivers = [],
 }) => {
   if (!isOpen || !delivery) return null;
 
@@ -76,8 +74,6 @@ export const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
               customerPhone: delivery.customerPhone,
               destinationAddress: delivery.destinationAddress,
               destinationCity: delivery.destinationCity,
-              driverId: delivery.driverId,
-              driverName: delivery.driverName,
               status: delivery.status,
               priority: delivery.priority,
               eta: delivery.eta,
@@ -89,7 +85,6 @@ export const EditDeliveryModal: React.FC<EditDeliveryModalProps> = ({
             onCancel={onClose}
             isSubmitting={isSubmitting}
             serverError={serverError}
-            availableDrivers={availableDrivers}
           />
         </div>
       </div>

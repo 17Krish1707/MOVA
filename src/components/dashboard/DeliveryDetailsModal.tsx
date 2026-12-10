@@ -12,7 +12,9 @@ import {
   Edit3, 
   Trash2, 
   Activity, 
-  Loader2 
+  Loader2,
+  Send,
+  Unlink
 } from 'lucide-react';
 
 interface DeliveryDetailsModalProps {
@@ -21,6 +23,8 @@ interface DeliveryDetailsModalProps {
   onEdit: (delivery: Delivery) => void;
   onDelete: (delivery: Delivery) => void;
   onStatusChange: (id: string, status: DeliveryStatus) => Promise<void>;
+  onDispatch?: (delivery: Delivery) => void;
+  onUnassign?: (id: string) => Promise<void>;
 }
 
 export const DeliveryDetailsModal: React.FC<DeliveryDetailsModalProps> = ({
@@ -29,11 +33,36 @@ export const DeliveryDetailsModal: React.FC<DeliveryDetailsModalProps> = ({
   onEdit,
   onDelete,
   onStatusChange,
+  onDispatch,
+  onUnassign,
 }) => {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState<boolean>(false);
+  const [isUnassigning, setIsUnassigning] = useState<boolean>(false);
   const [statusError, setStatusError] = useState<string | null>(null);
 
   if (!delivery) return null;
+
+  const isTerminal = delivery.status === 'delivered' || delivery.status === 'cancelled';
+  const canAssign =
+    (delivery.status === 'pending' || delivery.status === 'delayed') &&
+    !delivery.driverId &&
+    !delivery.vehicleId;
+  const canUnassign = !isTerminal && Boolean(delivery.driverId || delivery.vehicleId);
+
+  const handleUnassignClick = async () => {
+    if (!onUnassign || !canUnassign) return;
+    try {
+      setIsUnassigning(true);
+      setStatusError(null);
+      await onUnassign(delivery.id);
+    } catch (err: unknown) {
+      console.error('Failed to unassign delivery:', err);
+      const msg = err instanceof Error ? err.message : 'Failed to unassign delivery.';
+      setStatusError(msg);
+    } finally {
+      setIsUnassigning(false);
+    }
+  };
 
   const handleStatusSelect = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newStatus = e.target.value as DeliveryStatus;
@@ -124,7 +153,7 @@ export const DeliveryDetailsModal: React.FC<DeliveryDetailsModalProps> = ({
                 <select
                   value={delivery.status}
                   onChange={handleStatusSelect}
-                  disabled={isUpdatingStatus}
+                  disabled={isUpdatingStatus || isTerminal}
                   className="flex-1 px-3 py-2 bg-slate-900 border border-slate-700/80 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-cyan-500 disabled:opacity-60 transition-all"
                 >
                   <option value="pending">⏳ Pending Dispatch</option>
@@ -134,6 +163,11 @@ export const DeliveryDetailsModal: React.FC<DeliveryDetailsModalProps> = ({
                   <option value="cancelled">🚫 Cancelled</option>
                 </select>
               </div>
+              {isTerminal && (
+                <p className="text-[11px] text-slate-400">
+                  Terminal status — historical record locked.
+                </p>
+              )}
 
               {statusError && (
                 <p className="text-[11px] text-rose-400 font-medium pt-1">{statusError}</p>
@@ -190,28 +224,66 @@ export const DeliveryDetailsModal: React.FC<DeliveryDetailsModalProps> = ({
                 <Truck className="w-4 h-4 text-emerald-400" />
                 Assigned Logistics Unit
               </h4>
-              <div className="p-4 rounded-xl bg-slate-950/40 border border-slate-800 text-sm">
-                {delivery.driverName ? (
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-bold text-slate-100">{delivery.driverName}</p>
+              <div className="p-4 rounded-xl bg-slate-950/40 border border-slate-800 text-sm space-y-3">
+                {delivery.driverName || delivery.vehiclePlate ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="font-bold text-slate-100">
+                        {delivery.driverName || 'No Driver'}
+                      </p>
+                      {delivery.vehiclePlate && (
+                        <p className="text-xs font-mono text-cyan-400">
+                          Vehicle: {delivery.vehiclePlate}
+                        </p>
+                      )}
                       {delivery.driverId && (
-                        <p className="text-xs text-slate-400">Driver ID: {delivery.driverId}</p>
+                        <p className="text-[11px] font-mono text-slate-500">
+                          Driver ID: {delivery.driverId}
+                        </p>
                       )}
                     </div>
-                    <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/20">
-                      Dispatched
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/20">
+                        {isTerminal ? 'Historical' : 'Dispatched'}
+                      </span>
+                      {canUnassign && onUnassign && (
+                        <button
+                          onClick={handleUnassignClick}
+                          disabled={isUnassigning}
+                          className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center gap-1 transition-colors disabled:opacity-50"
+                          title="Unassign driver and vehicle"
+                        >
+                          {isUnassigning ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Unlink className="w-3 h-3" />
+                          )}
+                          <span>Unassign</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between">
-                    <span className="text-amber-400 text-xs font-semibold">No driver currently assigned</span>
-                    <button
-                      onClick={() => onEdit(delivery)}
-                      className="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400 transition-colors"
-                    >
-                      Assign Driver
-                    </button>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-amber-400 text-xs font-semibold">
+                      No driver or vehicle currently assigned
+                    </span>
+                    {canAssign && onDispatch ? (
+                      <button
+                        onClick={() => onDispatch(delivery)}
+                        className="px-3 py-1.5 rounded-lg bg-cyan-500 text-slate-950 font-bold text-xs hover:bg-cyan-400 transition-colors flex items-center gap-1.5"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>Assign Dispatch</span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => onEdit(delivery)}
+                        className="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400 transition-colors"
+                      >
+                        Edit Order
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

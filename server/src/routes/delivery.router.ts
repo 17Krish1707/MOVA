@@ -5,12 +5,15 @@ import {
   getDeliveryById,
   updateDelivery,
   deleteDelivery,
+  assignDelivery,
+  unassignDelivery,
 } from '../controllers/delivery.controller';
 import { validate } from '../middleware';
 import {
   createDeliverySchema,
   updateDeliverySchema,
   deliveryParamsSchema,
+  assignDeliverySchema,
 } from '../schemas';
 
 const router = Router();
@@ -39,6 +42,18 @@ router.delete(
   '/:id',
   validate({ params: deliveryParamsSchema }),
   deleteDelivery
+);
+
+router.post(
+  '/:id/assign',
+  validate({ params: deliveryParamsSchema, body: assignDeliverySchema }),
+  assignDelivery
+);
+
+router.post(
+  '/:id/unassign',
+  validate({ params: deliveryParamsSchema }),
+  unassignDelivery
 );
 
 export default router;

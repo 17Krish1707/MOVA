@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import type { 
   DeliveryStatus, 
-  PriorityLevel, 
-  Driver 
+  PriorityLevel
 } from '../../types/dashboard';
 import type { CreateDeliveryInput, UpdateDeliveryInput } from '../../api/deliveryApi';
 import { 
@@ -10,7 +9,6 @@ import {
   User, 
   MapPin, 
   Clock, 
-  Truck, 
   FileText, 
   AlertCircle, 
   Loader2, 
@@ -24,7 +22,6 @@ interface DeliveryFormProps {
   onCancel: () => void;
   isSubmitting: boolean;
   serverError?: string | null;
-  availableDrivers?: Driver[];
 }
 
 /**
@@ -75,7 +72,6 @@ export const DeliveryForm: React.FC<DeliveryFormProps> = ({
   onCancel,
   isSubmitting,
   serverError,
-  availableDrivers = [],
 }) => {
   // Controlled React form state with case and whitespace normalization
   const [trackingCode, setTrackingCode] = useState<string>(
@@ -85,7 +81,6 @@ export const DeliveryForm: React.FC<DeliveryFormProps> = ({
   const [customerPhone, setCustomerPhone] = useState<string>(initialData?.customerPhone || '');
   const [destinationAddress, setDestinationAddress] = useState<string>(initialData?.destinationAddress || '');
   const [destinationCity, setDestinationCity] = useState<string>(initialData?.destinationCity || '');
-  const [driverId, setDriverId] = useState<string>(initialData?.driverId || '');
   const [status, setStatus] = useState<DeliveryStatus>(initialData?.status || 'pending');
   const [priority, setPriority] = useState<PriorityLevel>(initialData?.priority || 'normal');
   const [eta, setEta] = useState<string>(toDatetimeLocalString(initialData?.eta));
@@ -136,9 +131,6 @@ export const DeliveryForm: React.FC<DeliveryFormProps> = ({
       return;
     }
 
-    // Resolve assigned driver object
-    const selectedDriver = availableDrivers.find((d) => d.id === driverId);
-
     // Convert datetime-local string to ISO Date string for backend schema compatibility
     const isoEta = eta ? new Date(eta).toISOString() : new Date().toISOString();
 
@@ -150,9 +142,7 @@ export const DeliveryForm: React.FC<DeliveryFormProps> = ({
       customerPhone: customerPhone.trim(),
       destinationAddress: destinationAddress.trim(),
       destinationCity: destinationCity.trim(),
-      driverId: driverId ? driverId : null,
-      driverName: selectedDriver ? selectedDriver.name : null,
-      status,
+      ...(mode === 'create' || status !== initialData?.status ? { status } : {}),
       priority,
       eta: isoEta,
       packagesCount: Number(packagesCount),
@@ -332,28 +322,6 @@ export const DeliveryForm: React.FC<DeliveryFormProps> = ({
           )}
         </div>
 
-        {/* Assign Driver */}
-        <div>
-          <label htmlFor="driverId" className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
-            <Truck className="w-3.5 h-3.5 text-cyan-400" />
-            Assigned Driver
-          </label>
-          <select
-            id="driverId"
-            value={driverId}
-            onChange={(e) => setDriverId(e.target.value)}
-            disabled={isSubmitting}
-            className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
-          >
-            <option value="">Unassigned (Standby Queue)</option>
-            {availableDrivers.map((driver) => (
-              <option key={driver.id} value={driver.id}>
-                {driver.name} ({driver.status} • {driver.vehiclePlate})
-              </option>
-            ))}
-          </select>
-        </div>
-
         {/* Delivery Status */}
         <div>
           <label htmlFor="status" className="block text-xs font-bold text-slate-300 mb-1.5">
@@ -363,15 +331,28 @@ export const DeliveryForm: React.FC<DeliveryFormProps> = ({
             id="status"
             value={status}
             onChange={(e) => setStatus(e.target.value as DeliveryStatus)}
-            disabled={isSubmitting}
-            className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all"
+            disabled={
+              isSubmitting ||
+              (mode === 'edit' &&
+                (initialData?.status === 'delivered' || initialData?.status === 'cancelled'))
+            }
+            className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all disabled:opacity-60"
           >
             <option value="pending">Pending Dispatch</option>
-            <option value="in_transit">In Transit</option>
+            {mode === 'edit' && initialData?.status === 'in_transit' && (
+              <option value="in_transit" disabled>
+                In Transit (Assigned)
+              </option>
+            )}
             <option value="delayed">Delayed</option>
-            <option value="delivered">Delivered</option>
-            <option value="cancelled">Cancelled</option>
+            {mode === 'edit' && <option value="delivered">Delivered</option>}
+            {mode === 'edit' && <option value="cancelled">Cancelled</option>}
           </select>
+          <p className="text-[11px] text-slate-500 mt-1">
+            {mode === 'create'
+              ? 'Use Dispatch after creation to assign a driver & vehicle.'
+              : 'Use Dispatch / Details drawer to assign or unassign drivers.'}
+          </p>
         </div>
 
         {/* Estimated Time of Arrival (ETA) */}

@@ -11,6 +11,8 @@ export interface Delivery {
   destinationCity: string;
   driverId: string | null;
   driverName: string | null;
+  vehicleId?: string | null;
+  vehiclePlate?: string | null;
   status: DeliveryStatus;
   priority: PriorityLevel;
   eta: string;

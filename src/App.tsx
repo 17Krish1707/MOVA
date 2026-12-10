@@ -15,6 +15,7 @@ import { DriverFormModal } from './components/dashboard/DriverFormModal';
 import { DriverDetailsModal } from './components/dashboard/DriverDetailsModal';
 import { VehicleFormModal } from './components/dashboard/VehicleFormModal';
 import { VehicleDetailsModal } from './components/dashboard/VehicleDetailsModal';
+import { DispatchModal } from './components/dashboard/DispatchModal';
 import { NotificationToast, type ToastMessage } from './components/common/NotificationToast';
 
 import { 
@@ -22,6 +23,8 @@ import {
   createDelivery, 
   updateDelivery, 
   deleteDelivery,
+  assignDelivery,
+  unassignDelivery,
   getDrivers,
   createDriver,
   updateDriver,
@@ -31,7 +34,11 @@ import {
   updateVehicle,
   deactivateVehicle,
 } from './api';
-import type { CreateDeliveryInput, UpdateDeliveryInput } from './api/deliveryApi';
+import type {
+  AssignDeliveryInput,
+  CreateDeliveryInput,
+  UpdateDeliveryInput,
+} from './api/deliveryApi';
 import type { CreateDriverInput, UpdateDriverInput } from './api/driverApi';
 import type { CreateVehicleInput, UpdateVehicleInput } from './api/vehicleApi';
 import type { 
@@ -66,6 +73,10 @@ export const App: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [editingDelivery, setEditingDelivery] = useState<Delivery | null>(null);
   const [deletingDelivery, setDeletingDelivery] = useState<Delivery | null>(null);
+  const [isDispatchModalOpen, setIsDispatchModalOpen] = useState<boolean>(false);
+  const [dispatchTargetDelivery, setDispatchTargetDelivery] = useState<Delivery | null>(null);
+  const [isDispatching, setIsDispatching] = useState<boolean>(false);
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
 
   // Mutation UX state (submitting, error, toast feedback)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -249,6 +260,10 @@ export const App: React.FC = () => {
         setSelectedDelivery(updated);
       }
 
+      if (updated.status === 'delivered' || updated.status === 'cancelled') {
+        void Promise.all([fetchDrivers(), fetchVehicles()]);
+      }
+
       setEditingDelivery(null);
       setToast({
         type: 'success',
@@ -279,6 +294,10 @@ export const App: React.FC = () => {
       setSelectedDelivery(updated);
     }
 
+    if (updated.status === 'delivered' || updated.status === 'cancelled') {
+      void Promise.all([fetchDrivers(), fetchVehicles()]);
+    }
+
     setToast({
       type: 'success',
       title: 'Status Synchronized',
@@ -307,6 +326,7 @@ export const App: React.FC = () => {
 
       const deletedCode = deletingDelivery.trackingCode;
       setDeletingDelivery(null);
+      void Promise.all([fetchDrivers(), fetchVehicles()]);
       setToast({
         type: 'success',
         title: 'Delivery Deleted',
@@ -319,6 +339,55 @@ export const App: React.FC = () => {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // MUTATION 5: DISPATCH ASSIGN & UNASSIGN
+  const handleAssignDelivery = async (deliveryId: string, data: AssignDeliveryInput) => {
+    try {
+      setIsDispatching(true);
+      setDispatchError(null);
+
+      const { delivery, driver, vehicle } = await assignDelivery(deliveryId, data);
+
+      setDeliveries((prev) => prev.map((item) => (item.id === delivery.id ? delivery : item)));
+      setDrivers((prev) => prev.map((d) => (d.id === driver.id ? driver : d)));
+      setVehicles((prev) => prev.map((v) => (v.id === vehicle.id ? vehicle : v)));
+
+      if (selectedDelivery && selectedDelivery.id === delivery.id) {
+        setSelectedDelivery(delivery);
+      }
+
+      setIsDispatchModalOpen(false);
+      setDispatchTargetDelivery(null);
+      setToast({
+        type: 'success',
+        title: 'Dispatch Assigned',
+        message: `${delivery.trackingCode} assigned to ${driver.name} (${vehicle.plateNumber}).`,
+      });
+    } catch (err: unknown) {
+      console.error('Assign delivery error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to assign dispatch.';
+      setDispatchError(message);
+    } finally {
+      setIsDispatching(false);
+    }
+  };
+
+  const handleUnassignDelivery = async (deliveryId: string): Promise<void> => {
+    const { delivery } = await unassignDelivery(deliveryId);
+
+    setDeliveries((prev) => prev.map((item) => (item.id === delivery.id ? delivery : item)));
+    if (selectedDelivery && selectedDelivery.id === delivery.id) {
+      setSelectedDelivery(delivery);
+    }
+
+    await Promise.all([fetchDrivers(), fetchVehicles()]);
+
+    setToast({
+      type: 'success',
+      title: 'Dispatch Unassigned',
+      message: `${delivery.trackingCode} returned to pending dispatch; driver and vehicle released.`,
+    });
   };
 
   // DRIVER MUTATIONS
@@ -531,6 +600,11 @@ export const App: React.FC = () => {
                     setMutationError(null);
                     setIsCreateModalOpen(true);
                   }}
+                  onDispatchDelivery={(delivery) => {
+                    setDispatchError(null);
+                    setDispatchTargetDelivery(delivery ?? null);
+                    setIsDispatchModalOpen(true);
+                  }}
                   onEditDelivery={(delivery) => {
                     setMutationError(null);
                     setEditingDelivery(delivery);
@@ -584,6 +658,11 @@ export const App: React.FC = () => {
                 onCreateDelivery={() => {
                   setMutationError(null);
                   setIsCreateModalOpen(true);
+                }}
+                onDispatchDelivery={(delivery) => {
+                  setDispatchError(null);
+                  setDispatchTargetDelivery(delivery ?? null);
+                  setIsDispatchModalOpen(true);
                 }}
                 onEditDelivery={(delivery) => {
                   setMutationError(null);
@@ -668,6 +747,29 @@ export const App: React.FC = () => {
           setDeletingDelivery(delivery);
         }}
         onStatusChange={handleStatusChange}
+        onDispatch={(delivery) => {
+          setDispatchError(null);
+          setDispatchTargetDelivery(delivery);
+          setIsDispatchModalOpen(true);
+        }}
+        onUnassign={handleUnassignDelivery}
+      />
+
+      {/* 1b. Dispatch Assignment Modal */}
+      <DispatchModal
+        isOpen={isDispatchModalOpen}
+        initialDelivery={dispatchTargetDelivery}
+        deliveries={deliveries}
+        drivers={drivers}
+        vehicles={vehicles}
+        onClose={() => {
+          setIsDispatchModalOpen(false);
+          setDispatchTargetDelivery(null);
+          setDispatchError(null);
+        }}
+        onAssign={handleAssignDelivery}
+        isSubmitting={isDispatching}
+        serverError={dispatchError}
       />
 
       {/* 2. Create Delivery Modal */}
@@ -680,7 +782,6 @@ export const App: React.FC = () => {
         onSubmit={handleCreateDelivery}
         isSubmitting={isSubmitting}
         serverError={mutationError}
-        availableDrivers={drivers}
       />
 
       {/* 3. Edit Delivery Modal */}
@@ -694,7 +795,6 @@ export const App: React.FC = () => {
         onSubmit={handleUpdateDelivery}
         isSubmitting={isSubmitting}
         serverError={mutationError}
-        availableDrivers={drivers}
       />
 
       {/* 4. Delete Confirmation Dialog */}

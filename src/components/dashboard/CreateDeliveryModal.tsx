@@ -1,6 +1,5 @@
 import React from 'react';
 import { DeliveryForm } from './DeliveryForm';
-import type { Driver } from '../../types/dashboard';
 import type { CreateDeliveryInput, UpdateDeliveryInput } from '../../api/deliveryApi';
 import { X, PackagePlus } from 'lucide-react';
 
@@ -10,7 +9,6 @@ interface CreateDeliveryModalProps {
   onSubmit: (data: CreateDeliveryInput | UpdateDeliveryInput) => Promise<void>;
   isSubmitting: boolean;
   serverError?: string | null;
-  availableDrivers?: Driver[];
 }
 
 export const CreateDeliveryModal: React.FC<CreateDeliveryModalProps> = ({
@@ -19,7 +17,6 @@ export const CreateDeliveryModal: React.FC<CreateDeliveryModalProps> = ({
   onSubmit,
   isSubmitting,
   serverError,
-  availableDrivers = [],
 }) => {
   if (!isOpen) return null;
 
@@ -67,7 +64,6 @@ export const CreateDeliveryModal: React.FC<CreateDeliveryModalProps> = ({
             onCancel={onClose}
             isSubmitting={isSubmitting}
             serverError={serverError}
-            availableDrivers={availableDrivers}
           />
         </div>
       </div>

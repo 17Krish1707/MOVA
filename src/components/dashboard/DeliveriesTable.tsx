@@ -8,13 +8,15 @@ import {
   Clock, 
   Plus, 
   Edit3, 
-  Trash2 
+  Trash2,
+  Send
 } from 'lucide-react';
 
 interface DeliveriesTableProps {
   deliveries: Delivery[];
   onSelectDelivery: (delivery: Delivery) => void;
   onCreateDelivery?: () => void;
+  onDispatchDelivery?: (delivery?: Delivery) => void;
   onEditDelivery?: (delivery: Delivery) => void;
   onDeleteDelivery?: (delivery: Delivery) => void;
   searchQuery: string;
@@ -24,6 +26,7 @@ export const DeliveriesTable: React.FC<DeliveriesTableProps> = ({
   deliveries,
   onSelectDelivery,
   onCreateDelivery,
+  onDispatchDelivery,
   onEditDelivery,
   onDeleteDelivery,
   searchQuery,
@@ -110,6 +113,18 @@ export const DeliveriesTable: React.FC<DeliveriesTableProps> = ({
             })}
           </div>
 
+          {/* Dispatch Order Action Button */}
+          {onDispatchDelivery && (
+            <button
+              onClick={() => onDispatchDelivery()}
+              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-bold text-xs transition-colors flex items-center gap-2 shrink-0"
+              title="Assign driver and vehicle to a delivery"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Dispatch</span>
+            </button>
+          )}
+
           {/* Create Delivery Action Button */}
           {onCreateDelivery && (
             <button
@@ -177,10 +192,15 @@ export const DeliveriesTable: React.FC<DeliveriesTableProps> = ({
                   <td className="py-4 px-4">
                     {delivery.driverName ? (
                       <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-cyan-300">
+                        <div className="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-cyan-300 shrink-0">
                           {delivery.driverName.charAt(0)}
                         </div>
-                        <span className="font-medium text-slate-200">{delivery.driverName}</span>
+                        <div>
+                          <span className="font-medium text-slate-200 block">{delivery.driverName}</span>
+                          {delivery.vehiclePlate && (
+                            <span className="text-[11px] font-mono text-slate-400">{delivery.vehiclePlate}</span>
+                          )}
+                        </div>
                       </div>
                     ) : (
                       <span className="inline-flex items-center px-2.5 py-1 rounded bg-amber-500/10 text-amber-400 text-xs font-semibold border border-amber-500/20">
@@ -222,6 +242,23 @@ export const DeliveriesTable: React.FC<DeliveriesTableProps> = ({
                         <Eye className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Details</span>
                       </button>
+
+                      {onDispatchDelivery &&
+                        (delivery.status === 'pending' || delivery.status === 'delayed') &&
+                        !delivery.driverId &&
+                        !delivery.vehicleId && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDispatchDelivery(delivery);
+                            }}
+                            className="p-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 transition-colors"
+                            title="Dispatch (Assign Driver & Vehicle)"
+                            aria-label="Dispatch delivery"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                          </button>
+                        )}
 
                       {onEditDelivery && (
                         <button
