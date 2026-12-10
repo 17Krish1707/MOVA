@@ -39,14 +39,21 @@ export interface Driver {
   updatedAt?: string;
 }
 
+export type VehicleType = 'Electric Van' | 'Cargo Bike' | 'EV Truck' | 'Standard Van';
+
+export type VehicleStatusType = 'active' | 'maintenance' | 'idle';
+
 export interface Vehicle {
   id: string;
   plateNumber: string;
-  type: 'Electric Van' | 'Cargo Bike' | 'EV Truck' | 'Standard Van';
+  type: VehicleType;
   capacityKg: number;
   fuelOrBatteryPercent: number;
-  status: 'active' | 'maintenance' | 'idle';
+  status: VehicleStatusType;
   assignedDriverName: string | null;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Route {

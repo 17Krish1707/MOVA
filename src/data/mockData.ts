@@ -1,4 +1,4 @@
-import type { Delivery, Vehicle, Route, Incident } from '../types/dashboard';
+import type { Delivery, Route, Incident } from '../types/dashboard';
 
 export const MOCK_DELIVERIES: Delivery[] = [
   {
@@ -135,54 +135,6 @@ export const MOCK_DELIVERIES: Delivery[] = [
     packagesCount: 2,
     weightKg: 6.4,
     createdAt: '2026-08-07 13:15',
-  },
-];
-
-export const MOCK_VEHICLES: Vehicle[] = [
-  {
-    id: 'VEH-01',
-    plateNumber: 'EV-492-MV',
-    type: 'Electric Van',
-    capacityKg: 850,
-    fuelOrBatteryPercent: 78,
-    status: 'active',
-    assignedDriverName: 'Marcus Vance',
-  },
-  {
-    id: 'VEH-02',
-    plateNumber: 'EV-108-ER',
-    type: 'Electric Van',
-    capacityKg: 850,
-    fuelOrBatteryPercent: 62,
-    status: 'active',
-    assignedDriverName: 'Elena Rostova',
-  },
-  {
-    id: 'VEH-03',
-    plateNumber: 'CB-881-AP',
-    type: 'Cargo Bike',
-    capacityKg: 150,
-    fuelOrBatteryPercent: 92,
-    status: 'active',
-    assignedDriverName: 'Aisha Patel',
-  },
-  {
-    id: 'VEH-04',
-    plateNumber: 'TRK-502-CM',
-    type: 'EV Truck',
-    capacityKg: 2500,
-    fuelOrBatteryPercent: 45,
-    status: 'active',
-    assignedDriverName: 'Carlos Mendez',
-  },
-  {
-    id: 'VEH-05',
-    plateNumber: 'EV-339-LO',
-    type: 'Electric Van',
-    capacityKg: 850,
-    fuelOrBatteryPercent: 54,
-    status: 'active',
-    assignedDriverName: 'Liam O\'Connor',
   },
 ];
 

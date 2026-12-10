@@ -13,6 +13,8 @@ import { EditDeliveryModal } from './components/dashboard/EditDeliveryModal';
 import { DeleteConfirmationDialog } from './components/dashboard/DeleteConfirmationDialog';
 import { DriverFormModal } from './components/dashboard/DriverFormModal';
 import { DriverDetailsModal } from './components/dashboard/DriverDetailsModal';
+import { VehicleFormModal } from './components/dashboard/VehicleFormModal';
+import { VehicleDetailsModal } from './components/dashboard/VehicleDetailsModal';
 import { NotificationToast, type ToastMessage } from './components/common/NotificationToast';
 
 import { 
@@ -24,9 +26,14 @@ import {
   createDriver,
   updateDriver,
   deactivateDriver,
+  getVehicles,
+  createVehicle,
+  updateVehicle,
+  deactivateVehicle,
 } from './api';
 import type { CreateDeliveryInput, UpdateDeliveryInput } from './api/deliveryApi';
 import type { CreateDriverInput, UpdateDriverInput } from './api/driverApi';
+import type { CreateVehicleInput, UpdateVehicleInput } from './api/vehicleApi';
 import type { 
   NavigationTab, 
   Delivery, 
@@ -39,7 +46,6 @@ import type {
 } from './types/dashboard';
 
 import { 
-  MOCK_VEHICLES, 
   MOCK_ROUTES, 
   MOCK_INCIDENTS 
 } from './data/mockData';
@@ -77,8 +83,18 @@ export const App: React.FC = () => {
   const [driverMutationError, setDriverMutationError] = useState<string | null>(null);
   const [togglingDriverId, setTogglingDriverId] = useState<string | null>(null);
 
-  // Local static telematics state (Vehicles, Routes, Incidents)
-  const [vehicles] = useState<Vehicle[]>(MOCK_VEHICLES);
+  // Vehicle data state (MongoDB-backed)
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [isVehiclesLoading, setIsVehiclesLoading] = useState<boolean>(true);
+  const [vehiclesError, setVehiclesError] = useState<string | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
+  const [isVehicleFormOpen, setIsVehicleFormOpen] = useState<boolean>(false);
+  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [isVehicleSubmitting, setIsVehicleSubmitting] = useState<boolean>(false);
+  const [vehicleMutationError, setVehicleMutationError] = useState<string | null>(null);
+  const [togglingVehicleId, setTogglingVehicleId] = useState<string | null>(null);
+
+  // Local static telematics state (Routes, Incidents)
   const [routes] = useState<Route[]>(MOCK_ROUTES);
   const [incidents, setIncidents] = useState<Incident[]>(MOCK_INCIDENTS);
 
@@ -119,6 +135,25 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     fetchDrivers();
+  }, []);
+
+  const fetchVehicles = async () => {
+    try {
+      setIsVehiclesLoading(true);
+      setVehiclesError(null);
+      const data = await getVehicles();
+      setVehicles(data);
+    } catch (err: unknown) {
+      console.error('Failed to fetch vehicles:', err);
+      const message = err instanceof Error ? err.message : 'Failed to load vehicles from server.';
+      setVehiclesError(message);
+    } finally {
+      setIsVehiclesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchVehicles();
   }, []);
 
   // Derive dynamic dashboard statistics directly from deliveries
@@ -354,6 +389,74 @@ export const App: React.FC = () => {
     }
   };
 
+  // VEHICLE MUTATIONS
+  const handleSaveVehicle = async (input: CreateVehicleInput | UpdateVehicleInput) => {
+    try {
+      setIsVehicleSubmitting(true);
+      setVehicleMutationError(null);
+
+      if (editingVehicle) {
+        const updated = await updateVehicle(editingVehicle.id, input as UpdateVehicleInput);
+        setVehicles((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
+        if (selectedVehicle && selectedVehicle.id === updated.id) {
+          setSelectedVehicle(updated);
+        }
+        setEditingVehicle(null);
+        setIsVehicleFormOpen(false);
+        setToast({
+          type: 'success',
+          title: 'Vehicle Updated',
+          message: `Vehicle ${updated.plateNumber} updated in MongoDB.`,
+        });
+      } else {
+        const created = await createVehicle(input as CreateVehicleInput);
+        setVehicles((prev) => [created, ...prev]);
+        setIsVehicleFormOpen(false);
+        setToast({
+          type: 'success',
+          title: 'Vehicle Registered',
+          message: `Vehicle ${created.plateNumber} added to fleet in MongoDB.`,
+        });
+      }
+    } catch (err: unknown) {
+      console.error('Save vehicle error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to save vehicle.';
+      setVehicleMutationError(message);
+    } finally {
+      setIsVehicleSubmitting(false);
+    }
+  };
+
+  const handleToggleVehicleActive = async (vehicle: Vehicle) => {
+    try {
+      setTogglingVehicleId(vehicle.id);
+      const updated = vehicle.isActive
+        ? await deactivateVehicle(vehicle.id)
+        : await updateVehicle(vehicle.id, { isActive: true, status: 'active' });
+
+      setVehicles((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
+      if (selectedVehicle && selectedVehicle.id === updated.id) {
+        setSelectedVehicle(updated);
+      }
+
+      setToast({
+        type: 'success',
+        title: updated.isActive ? 'Vehicle Activated' : 'Vehicle Deactivated',
+        message: `${updated.plateNumber} is now ${updated.isActive ? 'in service' : 'deactivated (idle)'}.`,
+      });
+    } catch (err: unknown) {
+      console.error('Toggle vehicle active error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to update vehicle status.';
+      setToast({
+        type: 'error',
+        title: 'Vehicle Update Failed',
+        message,
+      });
+    } finally {
+      setTogglingVehicleId(null);
+    }
+  };
+
   // Helper to mark incident resolved
   const handleResolveIncident = (id: string) => {
     setIncidents((prev) =>
@@ -518,7 +621,25 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'vehicles' && (
-            <VehiclesView vehicles={vehicles} />
+            <VehiclesView
+              vehicles={vehicles}
+              isLoading={isVehiclesLoading}
+              error={vehiclesError}
+              onRetry={fetchVehicles}
+              onAddVehicle={() => {
+                setEditingVehicle(null);
+                setVehicleMutationError(null);
+                setIsVehicleFormOpen(true);
+              }}
+              onEditVehicle={(vehicle) => {
+                setEditingVehicle(vehicle);
+                setVehicleMutationError(null);
+                setIsVehicleFormOpen(true);
+              }}
+              onSelectVehicle={(vehicle) => setSelectedVehicle(vehicle)}
+              onToggleActive={handleToggleVehicleActive}
+              togglingVehicleId={togglingVehicleId}
+            />
           )}
 
           {activeTab === 'routes' && (
@@ -616,7 +737,34 @@ export const App: React.FC = () => {
         serverError={driverMutationError}
       />
 
-      {/* 7. Notification Toast for Mutation Results */}
+      {/* 7. Vehicle Details Slide-over Drawer */}
+      <VehicleDetailsModal
+        vehicle={selectedVehicle}
+        onClose={() => setSelectedVehicle(null)}
+        onEdit={(vehicle) => {
+          setEditingVehicle(vehicle);
+          setVehicleMutationError(null);
+          setIsVehicleFormOpen(true);
+        }}
+        onToggleActive={handleToggleVehicleActive}
+        isTogglingActive={selectedVehicle !== null && togglingVehicleId === selectedVehicle.id}
+      />
+
+      {/* 8. Create / Edit Vehicle Modal */}
+      <VehicleFormModal
+        isOpen={isVehicleFormOpen}
+        vehicle={editingVehicle}
+        onClose={() => {
+          setIsVehicleFormOpen(false);
+          setEditingVehicle(null);
+          setVehicleMutationError(null);
+        }}
+        onSubmit={handleSaveVehicle}
+        isSubmitting={isVehicleSubmitting}
+        serverError={vehicleMutationError}
+      />
+
+      {/* 9. Notification Toast for Mutation Results */}
       <NotificationToast
         toast={toast}
         onClose={() => setToast(null)}
