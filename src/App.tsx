@@ -18,6 +18,8 @@ import { VehicleDetailsModal } from './components/dashboard/VehicleDetailsModal'
 import { DispatchModal } from './components/dashboard/DispatchModal';
 import { IncidentFormModal } from './components/dashboard/IncidentFormModal';
 import { IncidentDetailsModal } from './components/dashboard/IncidentDetailsModal';
+import { RouteCreateModal } from './components/dashboard/RouteCreateModal';
+import { RouteDetailsModal } from './components/dashboard/RouteDetailsModal';
 import { NotificationToast, type ToastMessage } from './components/common/NotificationToast';
 
 import { 
@@ -39,6 +41,11 @@ import {
   createIncident,
   updateIncident,
   resolveIncident,
+  getRoutes,
+  createRoute,
+  reorderRouteStops,
+  startRoute,
+  completeRouteStop,
 } from './api';
 import type {
   AssignDeliveryInput,
@@ -48,6 +55,7 @@ import type {
 import type { CreateDriverInput, UpdateDriverInput } from './api/driverApi';
 import type { CreateVehicleInput, UpdateVehicleInput } from './api/vehicleApi';
 import type { CreateIncidentInput, UpdateIncidentInput } from './api/incidentApi';
+import type { CreateRouteInput } from './api/routeApi';
 import type { 
   NavigationTab, 
   Delivery, 
@@ -58,10 +66,6 @@ import type {
   Incident, 
   DashboardStats 
 } from './types/dashboard';
-
-import { 
-  MOCK_ROUTES
-} from './data/mockData';
 
 export const App: React.FC = () => {
   // Navigation & UI state
@@ -122,26 +126,32 @@ export const App: React.FC = () => {
   const [incidentMutationError, setIncidentMutationError] = useState<string | null>(null);
   const [resolvingIncidentId, setResolvingIncidentId] = useState<string | null>(null);
 
-  // Local static telematics state (Routes)
-  const [routes] = useState<Route[]>(MOCK_ROUTES);
+  // Route data state (MongoDB-backed)
+  const [routes, setRoutes] = useState<Route[]>([]);
+  const [isRoutesLoading, setIsRoutesLoading] = useState<boolean>(true);
+  const [routesError, setRoutesError] = useState<string | null>(null);
+  const [selectedRoute, setSelectedRoute] = useState<Route | null>(null);
+  const [isRouteCreateOpen, setIsRouteCreateOpen] = useState<boolean>(false);
+  const [isRouteSubmitting, setIsRouteSubmitting] = useState<boolean>(false);
+  const [routeMutationError, setRouteMutationError] = useState<string | null>(null);
 
   // Initial fetch of delivery manifests from the backend API
-  useEffect(() => {
-    const fetchDeliveries = async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-        const data = await getDeliveries();
-        setDeliveries(data);
-      } catch (err: unknown) {
-        console.error('Failed to fetch deliveries:', err);
-        const message = err instanceof Error ? err.message : 'Failed to connect to the dispatch server.';
-        setError(message);
-      } finally {
-        setIsLoading(false);
-      }
-    };
+  const fetchDeliveries = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const data = await getDeliveries();
+      setDeliveries(data);
+    } catch (err: unknown) {
+      console.error('Failed to fetch deliveries:', err);
+      const message = err instanceof Error ? err.message : 'Failed to connect to the dispatch server.';
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
+  useEffect(() => {
     fetchDeliveries();
   }, []);
 
@@ -200,6 +210,25 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     fetchIncidents();
+  }, []);
+
+  const fetchRoutes = async () => {
+    try {
+      setIsRoutesLoading(true);
+      setRoutesError(null);
+      const data = await getRoutes();
+      setRoutes(data);
+    } catch (err: unknown) {
+      console.error('Failed to fetch routes:', err);
+      const message = err instanceof Error ? err.message : 'Failed to load routes from server.';
+      setRoutesError(message);
+    } finally {
+      setIsRoutesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRoutes();
   }, []);
 
   // Derive dynamic dashboard statistics directly from deliveries
@@ -561,6 +590,110 @@ export const App: React.FC = () => {
     }
   };
 
+  // ROUTE MUTATIONS
+  const handleCreateRoute = async (input: CreateRouteInput) => {
+    try {
+      setIsRouteSubmitting(true);
+      setRouteMutationError(null);
+      const created = await createRoute(input);
+      setIsRouteCreateOpen(false);
+      await Promise.all([
+        fetchRoutes(),
+        fetchDeliveries(),
+        fetchDrivers(),
+        fetchVehicles(),
+      ]);
+      setToast({
+        type: 'success',
+        title: 'Route Created & Dispatched',
+        message: `Route ${created.routeCode} created with ${created.totalStops} stop(s).`,
+      });
+    } catch (err: unknown) {
+      console.error('Create route error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to create route.';
+      setRouteMutationError(message);
+    } finally {
+      setIsRouteSubmitting(false);
+    }
+  };
+
+  const handleReorderRouteStops = async (routeId: string, deliveryIds: string[]) => {
+    try {
+      setIsRouteSubmitting(true);
+      setRouteMutationError(null);
+      const updated = await reorderRouteStops(routeId, deliveryIds);
+      setRoutes((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      if (selectedRoute && selectedRoute.id === updated.id) {
+        setSelectedRoute(updated);
+      }
+      setToast({
+        type: 'success',
+        title: 'Stop Order Saved',
+        message: `Route ${updated.routeCode} stops reordered.`,
+      });
+    } catch (err: unknown) {
+      console.error('Reorder stops error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to reorder stops.';
+      setRouteMutationError(message);
+    } finally {
+      setIsRouteSubmitting(false);
+    }
+  };
+
+  const handleStartRoute = async (routeId: string) => {
+    try {
+      setIsRouteSubmitting(true);
+      setRouteMutationError(null);
+      const started = await startRoute(routeId);
+      setRoutes((prev) => prev.map((r) => (r.id === started.id ? started : r)));
+      if (selectedRoute && selectedRoute.id === started.id) {
+        setSelectedRoute(started);
+      }
+      setToast({
+        type: 'success',
+        title: 'Route Started',
+        message: `Route ${started.routeCode} is now in progress.`,
+      });
+    } catch (err: unknown) {
+      console.error('Start route error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to start route.';
+      setRouteMutationError(message);
+    } finally {
+      setIsRouteSubmitting(false);
+    }
+  };
+
+  const handleCompleteRouteStop = async (routeId: string, deliveryId: string) => {
+    try {
+      setIsRouteSubmitting(true);
+      setRouteMutationError(null);
+      const { route, delivery } = await completeRouteStop(routeId, deliveryId);
+      setRoutes((prev) => prev.map((r) => (r.id === route.id ? route : r)));
+      setDeliveries((prev) => prev.map((d) => (d.id === delivery.id ? delivery : d)));
+      if (selectedRoute && selectedRoute.id === route.id) {
+        setSelectedRoute(route);
+      }
+      if (selectedDelivery && selectedDelivery.id === delivery.id) {
+        setSelectedDelivery(delivery);
+      }
+      void Promise.all([fetchDrivers(), fetchVehicles()]);
+      setToast({
+        type: 'success',
+        title: route.status === 'completed' ? 'Route Completed' : 'Stop Completed',
+        message:
+          route.status === 'completed'
+            ? `All stops on ${route.routeCode} delivered.`
+            : `${delivery.trackingCode} marked delivered.`,
+      });
+    } catch (err: unknown) {
+      console.error('Complete stop error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to complete stop.';
+      setRouteMutationError(message);
+    } finally {
+      setIsRouteSubmitting(false);
+    }
+  };
+
   // INCIDENT MUTATIONS
   const handleSaveIncident = async (input: CreateIncidentInput | UpdateIncidentInput) => {
     try {
@@ -817,7 +950,20 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'routes' && (
-            <RoutesView routes={routes} />
+            <RoutesView
+              routes={routes}
+              isLoading={isRoutesLoading}
+              error={routesError}
+              onRetry={fetchRoutes}
+              onCreateRoute={() => {
+                setRouteMutationError(null);
+                setIsRouteCreateOpen(true);
+              }}
+              onSelectRoute={(route) => {
+                setRouteMutationError(null);
+                setSelectedRoute(route);
+              }}
+            />
           )}
 
           {activeTab === 'incidents' && (
@@ -1002,7 +1148,37 @@ export const App: React.FC = () => {
         serverError={incidentMutationError}
       />
 
-      {/* 11. Notification Toast for Mutation Results */}
+      {/* 11. Route Details Slide-over Drawer */}
+      <RouteDetailsModal
+        route={selectedRoute}
+        onClose={() => {
+          setSelectedRoute(null);
+          setRouteMutationError(null);
+        }}
+        onReorderStops={handleReorderRouteStops}
+        onStartRoute={handleStartRoute}
+        onCompleteStop={handleCompleteRouteStop}
+        isMutating={isRouteSubmitting}
+        mutationError={routeMutationError}
+      />
+
+      {/* 12. Create Route Modal */}
+      <RouteCreateModal
+        isOpen={isRouteCreateOpen}
+        deliveries={deliveries}
+        drivers={drivers}
+        vehicles={vehicles}
+        routes={routes}
+        onClose={() => {
+          setIsRouteCreateOpen(false);
+          setRouteMutationError(null);
+        }}
+        onSubmit={handleCreateRoute}
+        isSubmitting={isRouteSubmitting}
+        serverError={routeMutationError}
+      />
+
+      {/* 13. Notification Toast for Mutation Results */}
       <NotificationToast
         toast={toast}
         onClose={() => setToast(null)}

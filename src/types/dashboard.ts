@@ -58,15 +58,36 @@ export interface Vehicle {
   updatedAt?: string;
 }
 
+export type RouteStatus = 'planned' | 'in_progress' | 'completed';
+
+export type RouteStopStatus = 'pending' | 'completed';
+
+export interface RouteStop {
+  deliveryId: string;
+  sequence: number;
+  status: RouteStopStatus;
+  trackingCode: string;
+  customerName: string;
+  destinationAddress: string;
+  destinationCity: string;
+  completedAt?: string | null;
+}
+
 export interface Route {
   id: string;
   routeCode: string;
+  driverId: string;
   driverName: string;
+  vehicleId: string;
   vehiclePlate: string;
+  stops: RouteStop[];
   totalStops: number;
   completedStops: number;
-  estimatedDistanceKm: number;
-  status: 'in_progress' | 'scheduled' | 'completed';
+  status: RouteStatus;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export type IncidentCategory =

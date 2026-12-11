@@ -1,61 +1,20 @@
 import { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import { Delivery } from '../models/delivery.model';
-import { Driver } from '../models/driver.model';
-import { Vehicle } from '../models/vehicle.model';
-import { AppError, catchAsync } from '../utils';
+import { Driver, type IDriver } from '../models/driver.model';
+import { Vehicle, type IVehicle } from '../models/vehicle.model';
+import { Route } from '../models/route.model';
+import {
+  AppError,
+  catchAsync,
+  ACTIVE_DELIVERY_STATUSES,
+  TERMINAL_DELIVERY_STATUSES,
+  isTerminalDeliveryStatus,
+  claimDispatchResources,
+  releaseAssignedResourcesIfUnused,
+} from '../utils';
 
-const ACTIVE_DELIVERY_STATUSES = ['pending', 'in_transit', 'delayed'] as const;
-const TERMINAL_DELIVERY_STATUSES = ['delivered', 'cancelled'] as const;
-
-const isTerminalStatus = (status: string): boolean =>
-  (TERMINAL_DELIVERY_STATUSES as readonly string[]).includes(status);
-
-/**
- * Releases assigned driver and vehicle back to available/idle if no other active delivery references them.
- */
-const releaseAssignedResourcesIfUnused = async (
-  driverId: unknown,
-  vehicleId: unknown,
-  excludeDeliveryId: mongoose.Types.ObjectId | string,
-  session?: mongoose.ClientSession
-): Promise<void> => {
-  const excludeObjId = new mongoose.Types.ObjectId(String(excludeDeliveryId));
-
-  if (driverId && mongoose.isValidObjectId(String(driverId))) {
-    const driverObjId = new mongoose.Types.ObjectId(String(driverId));
-    const stillUsedByDriver = await Delivery.exists({
-      _id: { $ne: excludeObjId },
-      driverId: driverObjId,
-      status: { $in: ACTIVE_DELIVERY_STATUSES },
-    }).session(session ?? null);
-
-    if (!stillUsedByDriver) {
-      await Driver.findOneAndUpdate(
-        { _id: driverObjId, isActive: true, status: 'on_delivery' },
-        { $set: { status: 'available' } },
-        { session }
-      );
-    }
-  }
-
-  if (vehicleId && mongoose.isValidObjectId(String(vehicleId))) {
-    const vehicleObjId = new mongoose.Types.ObjectId(String(vehicleId));
-    const stillUsedByVehicle = await Delivery.exists({
-      _id: { $ne: excludeObjId },
-      vehicleId: vehicleObjId,
-      status: { $in: ACTIVE_DELIVERY_STATUSES },
-    }).session(session ?? null);
-
-    if (!stillUsedByVehicle) {
-      await Vehicle.findOneAndUpdate(
-        { _id: vehicleObjId, isActive: true, status: 'active' },
-        { $set: { status: 'idle' } },
-        { session }
-      );
-    }
-  }
-};
+const isTerminalStatus = isTerminalDeliveryStatus;
 
 export interface InMemoryDelivery {
   _id: string;
@@ -488,6 +447,18 @@ export const deleteDelivery = catchAsync(
       const session = await mongoose.startSession();
       try {
         await session.withTransaction(async () => {
+          const activeRoute = await Route.findOne({
+            status: { $in: ['planned', 'in_progress'] },
+            'stops.deliveryId': id,
+          }).session(session);
+
+          if (activeRoute) {
+            throw new AppError(
+              409,
+              `Cannot delete delivery because it belongs to ${activeRoute.status} route '${activeRoute.routeCode}'.`
+            );
+          }
+
           const deletedDelivery = await Delivery.findByIdAndDelete(id, { session });
           if (!deletedDelivery) {
             throw new AppError(404, `Delivery with ID '${id}' not found`);
@@ -553,26 +524,15 @@ export const assignDelivery = catchAsync(
     const session = await mongoose.startSession();
     let resultPayload: {
       delivery: InstanceType<typeof Delivery>;
-      driver: InstanceType<typeof Driver>;
-      vehicle: InstanceType<typeof Vehicle>;
+      driver: IDriver;
+      vehicle: IVehicle;
     } | null = null;
 
     try {
       await session.withTransaction(async () => {
-        const [delivery, driver, vehicle] = await Promise.all([
-          Delivery.findById(id).session(session),
-          Driver.findById(driverId).session(session),
-          Vehicle.findById(vehicleId).session(session),
-        ]);
-
+        const delivery = await Delivery.findById(id).session(session);
         if (!delivery) {
           throw new AppError(404, `Delivery with ID '${id}' not found`);
-        }
-        if (!driver) {
-          throw new AppError(404, `Driver with ID '${driverId}' not found`);
-        }
-        if (!vehicle) {
-          throw new AppError(404, `Vehicle with ID '${vehicleId}' not found`);
         }
 
         if (isTerminalStatus(delivery.status)) {
@@ -594,78 +554,8 @@ export const assignDelivery = catchAsync(
           );
         }
 
-        if (!driver.isActive) {
-          throw new AppError(400, `Driver '${driver.name}' is inactive and cannot be assigned.`);
-        }
-        if (driver.status !== 'available') {
-          throw new AppError(
-            409,
-            `Driver '${driver.name}' is currently '${driver.status}' and not available.`
-          );
-        }
-
-        if (!vehicle.isActive) {
-          throw new AppError(
-            400,
-            `Vehicle '${vehicle.plateNumber}' is deactivated and cannot be assigned.`
-          );
-        }
-        if (vehicle.status !== 'idle') {
-          throw new AppError(
-            409,
-            `Vehicle '${vehicle.plateNumber}' is currently '${vehicle.status}' and not idle/available.`
-          );
-        }
-
-        const [driverActiveConflict, vehicleActiveConflict] = await Promise.all([
-          Delivery.exists({
-            _id: { $ne: delivery._id },
-            driverId: driver._id,
-            status: { $in: ACTIVE_DELIVERY_STATUSES },
-          }).session(session),
-          Delivery.exists({
-            _id: { $ne: delivery._id },
-            vehicleId: vehicle._id,
-            status: { $in: ACTIVE_DELIVERY_STATUSES },
-          }).session(session),
-        ]);
-
-        if (driverActiveConflict) {
-          throw new AppError(
-            409,
-            `Driver '${driver.name}' is already assigned to another active delivery.`
-          );
-        }
-        if (vehicleActiveConflict) {
-          throw new AppError(
-            409,
-            `Vehicle '${vehicle.plateNumber}' is already assigned to another active delivery.`
-          );
-        }
-
-        const claimedDriver = await Driver.findOneAndUpdate(
-          { _id: driver._id, isActive: true, status: 'available' },
-          { $set: { status: 'on_delivery' } },
-          { returnDocument: 'after', session }
-        );
-        if (!claimedDriver) {
-          throw new AppError(
-            409,
-            `Driver '${driver.name}' was claimed by another dispatch request.`
-          );
-        }
-
-        const claimedVehicle = await Vehicle.findOneAndUpdate(
-          { _id: vehicle._id, isActive: true, status: 'idle' },
-          { $set: { status: 'active' } },
-          { returnDocument: 'after', session }
-        );
-        if (!claimedVehicle) {
-          throw new AppError(
-            409,
-            `Vehicle '${vehicle.plateNumber}' was claimed by another dispatch request.`
-          );
-        }
+        const { driver: claimedDriver, vehicle: claimedVehicle } =
+          await claimDispatchResources(driverId, vehicleId, session, [delivery._id]);
 
         const assignedDelivery = await Delivery.findOneAndUpdate(
           {
@@ -745,6 +635,18 @@ export const unassignDelivery = catchAsync(
           throw new AppError(
             400,
             `Delivery '${delivery.trackingCode}' does not have an active assignment.`
+          );
+        }
+
+        const activeRoute = await Route.findOne({
+          status: { $in: ['planned', 'in_progress'] },
+          'stops.deliveryId': delivery._id,
+        }).session(session);
+
+        if (activeRoute) {
+          throw new AppError(
+            409,
+            `Cannot unassign delivery because it belongs to ${activeRoute.status} route '${activeRoute.routeCode}'.`
           );
         }
 

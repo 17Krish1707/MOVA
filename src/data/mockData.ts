@@ -1,4 +1,4 @@
-import type { Delivery, Route } from '../types/dashboard';
+import type { Delivery } from '../types/dashboard';
 
 export const MOCK_DELIVERIES: Delivery[] = [
   {
@@ -135,38 +135,5 @@ export const MOCK_DELIVERIES: Delivery[] = [
     packagesCount: 2,
     weightKg: 6.4,
     createdAt: '2026-08-07 13:15',
-  },
-];
-
-export const MOCK_ROUTES: Route[] = [
-  {
-    id: 'RTE-301',
-    routeCode: 'ROUTE-METRO-01',
-    driverName: 'Marcus Vance',
-    vehiclePlate: 'EV-492-MV',
-    totalStops: 18,
-    completedStops: 14,
-    estimatedDistanceKm: 42.5,
-    status: 'in_progress',
-  },
-  {
-    id: 'RTE-302',
-    routeCode: 'ROUTE-TECH-04',
-    driverName: 'Elena Rostova',
-    vehiclePlate: 'EV-108-ER',
-    totalStops: 15,
-    completedStops: 11,
-    estimatedDistanceKm: 38.0,
-    status: 'in_progress',
-  },
-  {
-    id: 'RTE-303',
-    routeCode: 'ROUTE-MED-02',
-    driverName: 'Carlos Mendez',
-    vehiclePlate: 'TRK-502-CM',
-    totalStops: 12,
-    completedStops: 9,
-    estimatedDistanceKm: 54.2,
-    status: 'in_progress',
   },
 ];
