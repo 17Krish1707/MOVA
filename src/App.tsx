@@ -20,6 +20,7 @@ import { IncidentFormModal } from './components/dashboard/IncidentFormModal';
 import { IncidentDetailsModal } from './components/dashboard/IncidentDetailsModal';
 import { RouteCreateModal } from './components/dashboard/RouteCreateModal';
 import { RouteDetailsModal } from './components/dashboard/RouteDetailsModal';
+import { AnalyticsView } from './components/dashboard/AnalyticsView';
 import { NotificationToast, type ToastMessage } from './components/common/NotificationToast';
 
 import { 
@@ -46,6 +47,7 @@ import {
   reorderRouteStops,
   startRoute,
   completeRouteStop,
+  getOperationalAnalytics,
 } from './api';
 import type {
   AssignDeliveryInput,
@@ -56,6 +58,7 @@ import type { CreateDriverInput, UpdateDriverInput } from './api/driverApi';
 import type { CreateVehicleInput, UpdateVehicleInput } from './api/vehicleApi';
 import type { CreateIncidentInput, UpdateIncidentInput } from './api/incidentApi';
 import type { CreateRouteInput } from './api/routeApi';
+import type { AnalyticsRange, OperationalAnalytics } from './api/analyticsApi';
 import type { 
   NavigationTab, 
   Delivery, 
@@ -134,6 +137,12 @@ export const App: React.FC = () => {
   const [isRouteCreateOpen, setIsRouteCreateOpen] = useState<boolean>(false);
   const [isRouteSubmitting, setIsRouteSubmitting] = useState<boolean>(false);
   const [routeMutationError, setRouteMutationError] = useState<string | null>(null);
+
+  // Operational Analytics state
+  const [analytics, setAnalytics] = useState<OperationalAnalytics | null>(null);
+  const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30d');
+  const [isAnalyticsLoading, setIsAnalyticsLoading] = useState<boolean>(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
 
   // Initial fetch of delivery manifests from the backend API
   const fetchDeliveries = async () => {
@@ -230,6 +239,28 @@ export const App: React.FC = () => {
   useEffect(() => {
     fetchRoutes();
   }, []);
+
+  const fetchAnalytics = async (range: AnalyticsRange = analyticsRange) => {
+    try {
+      setIsAnalyticsLoading(true);
+      setAnalyticsError(null);
+      const data = await getOperationalAnalytics(range);
+      setAnalytics(data);
+    } catch (err: unknown) {
+      console.error('Failed to fetch analytics:', err);
+      const message =
+        err instanceof Error ? err.message : 'Failed to load operational analytics.';
+      setAnalyticsError(message);
+    } finally {
+      setIsAnalyticsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'analytics') {
+      fetchAnalytics(analyticsRange);
+    }
+  }, [activeTab, analyticsRange]);
 
   // Derive dynamic dashboard statistics directly from deliveries
   const stats = useMemo<DashboardStats>(() => {
@@ -985,6 +1016,17 @@ export const App: React.FC = () => {
               onSelectIncident={(incident) => setSelectedIncident(incident)}
               onResolveIncident={(id) => handleResolveIncident(id)}
               resolvingIncidentId={resolvingIncidentId}
+            />
+          )}
+
+          {activeTab === 'analytics' && (
+            <AnalyticsView
+              analytics={analytics}
+              range={analyticsRange}
+              onRangeChange={(nextRange) => setAnalyticsRange(nextRange)}
+              isLoading={isAnalyticsLoading}
+              error={analyticsError}
+              onRetry={() => fetchAnalytics(analyticsRange)}
             />
           )}
         </main>

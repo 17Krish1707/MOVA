@@ -6,6 +6,7 @@ import {
   Truck, 
   MapPin, 
   AlertTriangle, 
+  BarChart3,
   Zap, 
   LogOut,
   ChevronRight
@@ -44,6 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'vehicles', label: 'Vehicles', icon: Truck },
     { id: 'routes', label: 'Routes', icon: MapPin },
     { id: 'incidents', label: 'Incidents', icon: AlertTriangle, badge: incidentsCount > 0 ? incidentsCount : null, badgeColor: 'bg-rose-500/20 text-rose-300' },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   ];
 
   return (

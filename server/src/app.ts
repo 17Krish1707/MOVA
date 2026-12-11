@@ -6,6 +6,7 @@ import driverRouter from './routes/driver.router';
 import vehicleRouter from './routes/vehicle.router';
 import incidentRouter from './routes/incident.router';
 import routeRouter from './routes/route.router';
+import analyticsRouter from './routes/analytics.router';
 import { notFoundHandler, errorHandler } from './middleware';
 
 const app: Application = express();
@@ -21,6 +22,7 @@ app.use('/api/drivers', driverRouter);
 app.use('/api/vehicles', vehicleRouter);
 app.use('/api/incidents', incidentRouter);
 app.use('/api/routes', routeRouter);
+app.use('/api/analytics', analyticsRouter);
 
 // 3. 404 Catch-All Middleware for Unmatched Routes
 app.use(notFoundHandler);

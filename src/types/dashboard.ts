@@ -125,4 +125,11 @@ export interface DashboardStats {
   completionRate: number;
 }
 
-export type NavigationTab = 'overview' | 'orders' | 'drivers' | 'vehicles' | 'routes' | 'incidents';
+export type NavigationTab =
+  | 'overview'
+  | 'orders'
+  | 'drivers'
+  | 'vehicles'
+  | 'routes'
+  | 'incidents'
+  | 'analytics';
