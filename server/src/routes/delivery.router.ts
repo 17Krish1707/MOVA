@@ -9,6 +9,7 @@ import {
   unassignDelivery,
 } from '../controllers/delivery.controller';
 import { validate } from '../middleware';
+import { requireAuth, requireCsrf, requireRole } from '../middleware/auth';
 import {
   createDeliverySchema,
   updateDeliverySchema,
@@ -17,6 +18,8 @@ import {
 } from '../schemas';
 
 const router = Router();
+
+router.use(requireAuth, requireCsrf, requireRole('admin', 'dispatcher'));
 
 router.get('/', getDeliveries);
 
@@ -40,6 +43,7 @@ router.patch(
 
 router.delete(
   '/:id',
+  requireRole('admin'),
   validate({ params: deliveryParamsSchema }),
   deleteDelivery
 );

@@ -7,6 +7,7 @@ import {
   resolveIncident,
 } from '../controllers/incident.controller';
 import { validate } from '../middleware';
+import { requireAuth, requireCsrf, requireRole } from '../middleware/auth';
 import {
   createIncidentSchema,
   updateIncidentSchema,
@@ -15,6 +16,8 @@ import {
 } from '../schemas';
 
 const router = Router();
+
+router.use(requireAuth, requireCsrf, requireRole('admin', 'dispatcher'));
 
 router.get('/', getIncidents);
 

@@ -1,4 +1,4 @@
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import app from './app';
 import { connectDB } from './config/db';
 import { ensureSafeUniqueTrackingCodeIndex } from './config/dbSafety';
@@ -6,8 +6,7 @@ import { seedInitialDeliveriesIfEmpty } from './controllers/delivery.controller'
 import { Driver } from './models/driver.model';
 import { Vehicle } from './models/vehicle.model';
 import { Route } from './models/route.model';
-
-dotenv.config();
+import { User } from './models/user.model';
 
 const PORT = process.env.PORT || 5000;
 
@@ -25,10 +24,11 @@ const startServer = async () => {
         process.exit(1);
       }
 
-      // 2. Ensure Driver, Vehicle, and Route collection indexes are created/verified
+      // 2. Ensure Driver, Vehicle, Route, and User collection indexes are created/verified
       await Driver.createIndexes();
       await Vehicle.createIndexes();
       await Route.createIndexes();
+      await User.createIndexes();
 
       // 3. Seed initial deliveries if database collection is empty
       await seedInitialDeliveriesIfEmpty();

@@ -22,6 +22,14 @@ import { RouteCreateModal } from './components/dashboard/RouteCreateModal';
 import { RouteDetailsModal } from './components/dashboard/RouteDetailsModal';
 import { AnalyticsView } from './components/dashboard/AnalyticsView';
 import { NotificationToast, type ToastMessage } from './components/common/NotificationToast';
+import { LoginPage } from './components/auth/LoginPage';
+import { setUnauthorizedHandler } from './api/client';
+import {
+  getCurrentUser,
+  loginUser,
+  logoutUser,
+  type AuthUser,
+} from './api/authApi';
 
 import { 
   getDeliveries, 
@@ -71,6 +79,10 @@ import type {
 } from './types/dashboard';
 
 export const App: React.FC = () => {
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
   // Navigation & UI state
   const [activeTab, setActiveTab] = useState<NavigationTab>('overview');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -161,8 +173,55 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchDeliveries();
+    let active = true;
+    const checkSession = async () => {
+      try {
+        const user = await getCurrentUser();
+        if (active) {
+          setAuthUser(user);
+        }
+      } catch {
+        if (active) {
+          setAuthUser(null);
+        }
+      } finally {
+        if (active) {
+          setIsAuthChecking(false);
+        }
+      }
+    };
+    void checkSession();
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuthUser(null);
+      setAuthNotice('Your session has expired. Please sign in again.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  const handleLogin = async (email: string, password: string) => {
+    const user = await loginUser(email, password);
+    setAuthNotice(null);
+    setAuthUser(user);
+  };
+
+  const handleLogout = async () => {
+    await logoutUser();
+    setAuthUser(null);
+    setAuthNotice(null);
+    setActiveTab('overview');
+  };
+
+  useEffect(() => {
+    if (authUser) {
+      fetchDeliveries();
+    }
+  }, [authUser]);
 
   const fetchDrivers = async () => {
     try {
@@ -180,8 +239,10 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchDrivers();
-  }, []);
+    if (authUser) {
+      fetchDrivers();
+    }
+  }, [authUser]);
 
   const fetchVehicles = async () => {
     try {
@@ -199,8 +260,10 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchVehicles();
-  }, []);
+    if (authUser) {
+      fetchVehicles();
+    }
+  }, [authUser]);
 
   const fetchIncidents = async () => {
     try {
@@ -218,8 +281,10 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchIncidents();
-  }, []);
+    if (authUser) {
+      fetchIncidents();
+    }
+  }, [authUser]);
 
   const fetchRoutes = async () => {
     try {
@@ -237,8 +302,10 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchRoutes();
-  }, []);
+    if (authUser) {
+      fetchRoutes();
+    }
+  }, [authUser]);
 
   const fetchAnalytics = async (range: AnalyticsRange = analyticsRange) => {
     try {
@@ -257,10 +324,10 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    if (activeTab === 'analytics') {
+    if (authUser && activeTab === 'analytics') {
       fetchAnalytics(analyticsRange);
     }
-  }, [activeTab, analyticsRange]);
+  }, [authUser, activeTab, analyticsRange]);
 
   // Derive dynamic dashboard statistics directly from deliveries
   const stats = useMemo<DashboardStats>(() => {
@@ -792,6 +859,21 @@ export const App: React.FC = () => {
     }
   };
 
+  if (isAuthChecking) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 rounded-full border-2 border-slate-700 border-t-sky-500 animate-spin" />
+          <p className="text-xs font-medium text-slate-400">Verifying session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return <LoginPage onLogin={handleLogin} notice={authNotice} />;
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex font-sans antialiased">
       {/* Sidebar Navigation */}
@@ -802,6 +884,8 @@ export const App: React.FC = () => {
         incidentsCount={incidents.filter((i) => !i.resolved).length}
         isOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        user={authUser}
+        onLogout={handleLogout}
       />
 
       {/* Main Content Area */}

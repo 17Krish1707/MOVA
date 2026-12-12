@@ -1,11 +1,22 @@
 /**
  * API Client & Network Helper
- * Centralized HTTP request utility with error handling and environment-driven base URL.
+ * Centralized HTTP request utility with session cookie credentials, CSRF header, and error handling.
  */
 
 export const API_BASE_URL: string = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000'
 ).replace(/\/+$/, '');
+
+let inMemoryCsrfToken: string | null = null;
+let onUnauthorizedCallback: (() => void) | null = null;
+
+export const setCsrfToken = (token: string | null): void => {
+  inMemoryCsrfToken = token;
+};
+
+export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
+  onUnauthorizedCallback = handler;
+};
 
 export class ApiError extends Error {
   readonly status: number;
@@ -28,6 +39,29 @@ interface RequestOptions extends RequestInit {
   data?: unknown;
 }
 
+const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+async function ensureCsrfToken(): Promise<string | null> {
+  if (inMemoryCsrfToken) return inMemoryCsrfToken;
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/csrf`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
+    if (res.ok) {
+      const payload = (await res.json()) as { csrfToken?: string };
+      if (payload.csrfToken) {
+        inMemoryCsrfToken = payload.csrfToken;
+        return inMemoryCsrfToken;
+      }
+    }
+  } catch {
+    // Let the actual request surface network errors
+  }
+  return null;
+}
+
 /**
  * Core fetch wrapper that performs the network request,
  * parses JSON bodies, checks response status, and throws structured ApiErrors.
@@ -39,6 +73,7 @@ export async function apiRequest<T>(
   const { data, headers, ...customConfig } = options;
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${API_BASE_URL}${cleanEndpoint}`;
+  const method = (customConfig.method || 'GET').toUpperCase();
 
   const requestHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -46,8 +81,17 @@ export async function apiRequest<T>(
     ...(headers as Record<string, string>),
   };
 
+  if (STATE_CHANGING_METHODS.has(method)) {
+    const token = await ensureCsrfToken();
+    if (token) {
+      requestHeaders['X-CSRF-Token'] = token;
+    }
+  }
+
   const config: RequestInit = {
     ...customConfig,
+    method,
+    credentials: 'include',
     headers: requestHeaders,
     body: data !== undefined ? JSON.stringify(data) : customConfig.body,
   };
@@ -73,6 +117,15 @@ export async function apiRequest<T>(
       }
     } catch {
       // Body was either empty or non-JSON (e.g. HTML 502/504 gateway error), preserve fallback message
+    }
+
+    if (
+      response.status === 401 &&
+      cleanEndpoint !== '/api/auth/login' &&
+      cleanEndpoint !== '/api/auth/me'
+    ) {
+      inMemoryCsrfToken = null;
+      onUnauthorizedCallback?.();
     }
 
     throw new ApiError(response.status, response.statusText, errorMessage, errorData);

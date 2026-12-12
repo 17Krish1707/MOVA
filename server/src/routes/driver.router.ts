@@ -7,6 +7,7 @@ import {
   deactivateDriver,
 } from '../controllers/driver.controller';
 import { validate } from '../middleware';
+import { requireAuth, requireCsrf, requireRole } from '../middleware/auth';
 import {
   createDriverSchema,
   updateDriverSchema,
@@ -15,28 +16,34 @@ import {
 
 const router = Router();
 
-router.get('/', getDrivers);
+router.use(requireAuth, requireCsrf);
+
+router.get('/', requireRole('admin', 'dispatcher'), getDrivers);
 
 router.post(
   '/',
+  requireRole('admin'),
   validate(createDriverSchema),
   createDriver
 );
 
 router.get(
   '/:id',
+  requireRole('admin', 'dispatcher'),
   validate({ params: driverParamsSchema }),
   getDriverById
 );
 
 router.patch(
   '/:id',
+  requireRole('admin'),
   validate({ params: driverParamsSchema, body: updateDriverSchema }),
   updateDriver
 );
 
 router.patch(
   '/:id/deactivate',
+  requireRole('admin'),
   validate({ params: driverParamsSchema }),
   deactivateDriver
 );
