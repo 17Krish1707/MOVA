@@ -3,9 +3,34 @@
  * Centralized HTTP request utility with session cookie credentials, CSRF header, and error handling.
  */
 
-export const API_BASE_URL: string = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000'
-).replace(/\/+$/, '');
+const resolveApiConfig = (): { baseUrl: string; configError: string | null } => {
+  const raw = import.meta.env.VITE_API_URL?.trim();
+  if (!raw) {
+    if (import.meta.env.PROD) {
+      return {
+        baseUrl: '',
+        configError: 'MOVA API URL is not configured for production (VITE_API_URL).',
+      };
+    }
+    return { baseUrl: 'http://localhost:5000', configError: null };
+  }
+
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('Invalid protocol');
+    }
+    return { baseUrl: raw.replace(/\/+$/, ''), configError: null };
+  } catch {
+    return {
+      baseUrl: '',
+      configError: 'Invalid MOVA API URL configuration (VITE_API_URL).',
+    };
+  }
+};
+
+const { baseUrl: API_BASE_URL, configError: API_CONFIG_ERROR } = resolveApiConfig();
+export { API_BASE_URL };
 
 let inMemoryCsrfToken: string | null = null;
 let onUnauthorizedCallback: (() => void) | null = null;
@@ -42,6 +67,7 @@ interface RequestOptions extends RequestInit {
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 async function ensureCsrfToken(): Promise<string | null> {
+  if (API_CONFIG_ERROR) return null;
   if (inMemoryCsrfToken) return inMemoryCsrfToken;
   try {
     const res = await fetch(`${API_BASE_URL}/api/auth/csrf`, {
@@ -70,6 +96,9 @@ export async function apiRequest<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<T> {
+  if (API_CONFIG_ERROR) {
+    throw new ApiError(0, 'Configuration Error', API_CONFIG_ERROR);
+  }
   const { data, headers, ...customConfig } = options;
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${API_BASE_URL}${cleanEndpoint}`;

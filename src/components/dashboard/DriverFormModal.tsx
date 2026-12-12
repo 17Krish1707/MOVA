@@ -32,7 +32,6 @@ export const DriverFormModal: React.FC<DriverFormModalProps> = ({
   const [status, setStatus] = useState<DriverStatusType>('available');
   const [batteryPercent, setBatteryPercent] = useState<string>('100');
   const [rating, setRating] = useState<string>('5.0');
-  const [completedDeliveriesToday, setCompletedDeliveriesToday] = useState<string>('0');
   const [avatar, setAvatar] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -48,7 +47,6 @@ export const DriverFormModal: React.FC<DriverFormModalProps> = ({
       setStatus(driver.status);
       setBatteryPercent(String(driver.batteryPercent));
       setRating(String(driver.rating));
-      setCompletedDeliveriesToday(String(driver.completedDeliveriesToday));
       setAvatar(driver.avatar || '');
     } else {
       setName('');
@@ -59,7 +57,6 @@ export const DriverFormModal: React.FC<DriverFormModalProps> = ({
       setStatus('available');
       setBatteryPercent('100');
       setRating('5.0');
-      setCompletedDeliveriesToday('0');
       setAvatar('');
     }
     setValidationError(null);
@@ -98,12 +95,6 @@ export const DriverFormModal: React.FC<DriverFormModalProps> = ({
       return;
     }
 
-    const parsedCompleted = Number(completedDeliveriesToday);
-    if (!Number.isInteger(parsedCompleted) || parsedCompleted < 0) {
-      setValidationError('Completed deliveries today must be a non-negative whole number.');
-      return;
-    }
-
     const payload: CreateDriverInput = {
       name: name.trim(),
       phone: phone.trim(),
@@ -113,7 +104,6 @@ export const DriverFormModal: React.FC<DriverFormModalProps> = ({
       status,
       batteryPercent: parsedBattery,
       rating: parsedRating,
-      completedDeliveriesToday: parsedCompleted,
       avatar: avatar.trim(),
     };
 
@@ -281,21 +271,6 @@ export const DriverFormModal: React.FC<DriverFormModalProps> = ({
             step={0.1}
             value={rating}
             onChange={(e) => setRating(e.target.value)}
-            disabled={isSubmitting}
-            className={`${inputClass} font-mono`}
-          />
-        </div>
-
-        <div>
-          <label htmlFor={`${baseId}-drops`} className="block text-xs font-semibold text-slate-300 mb-1.5">
-            Completed Drops Today
-          </label>
-          <input
-            id={`${baseId}-drops`}
-            type="number"
-            min={0}
-            value={completedDeliveriesToday}
-            onChange={(e) => setCompletedDeliveriesToday(e.target.value)}
             disabled={isSubmitting}
             className={`${inputClass} font-mono`}
           />

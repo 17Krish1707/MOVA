@@ -10,57 +10,68 @@ export const driverStatusEnum = z.enum(
   }
 );
 
+const isValidHttpUrl = (val: string): boolean => {
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Base plain Zod object schema for driver fields (no refinements or defaults).
  */
-const driverObjectSchema = z.object({
-  name: z
-    .string({ message: 'Driver name is required' })
-    .trim()
-    .min(1, 'Driver name cannot be empty'),
+const driverObjectSchema = z
+  .object({
+    name: z
+      .string({ message: 'Driver name is required' })
+      .trim()
+      .min(1, 'Driver name cannot be empty'),
 
-  phone: z
-    .string({ message: 'Phone number is required' })
-    .trim()
-    .min(5, 'Phone number must be at least 5 characters'),
+    phone: z
+      .string({ message: 'Phone number is required' })
+      .trim()
+      .min(5, 'Phone number must be at least 5 characters'),
 
-  avatar: z.string().trim().optional(),
+    avatar: z
+      .string()
+      .trim()
+      .refine((val) => val === '' || isValidHttpUrl(val), {
+        message: 'Avatar must be a valid http:// or https:// URL',
+      })
+      .optional(),
 
-  status: driverStatusEnum.optional(),
+    status: driverStatusEnum.optional(),
 
-  vehicleId: z.string().trim().optional(),
+    vehicleId: z.string().trim().optional(),
 
-  vehiclePlate: z
-    .string({ message: 'Vehicle plate is required' })
-    .trim()
-    .min(1, 'Vehicle plate cannot be empty')
-    .transform((val) => val.trim().toUpperCase()),
+    vehiclePlate: z
+      .string({ message: 'Vehicle plate is required' })
+      .trim()
+      .min(1, 'Vehicle plate cannot be empty')
+      .transform((val) => val.trim().toUpperCase()),
 
-  completedDeliveriesToday: z
-    .number({ message: 'Completed deliveries must be a number' })
-    .int('Completed deliveries must be an integer')
-    .min(0, 'Completed deliveries cannot be negative')
-    .optional(),
+    rating: z
+      .number({ message: 'Rating must be a number' })
+      .min(0, 'Rating cannot be less than 0')
+      .max(5, 'Rating cannot exceed 5')
+      .optional(),
 
-  rating: z
-    .number({ message: 'Rating must be a number' })
-    .min(0, 'Rating cannot be less than 0')
-    .max(5, 'Rating cannot exceed 5')
-    .optional(),
+    batteryPercent: z
+      .number({ message: 'Battery percent must be a number' })
+      .min(0, 'Battery percent cannot be less than 0')
+      .max(100, 'Battery percent cannot exceed 100')
+      .optional(),
 
-  batteryPercent: z
-    .number({ message: 'Battery percent must be a number' })
-    .min(0, 'Battery percent cannot be less than 0')
-    .max(100, 'Battery percent cannot exceed 100')
-    .optional(),
+    currentLocationName: z
+      .string({ message: 'Current location is required' })
+      .trim()
+      .min(1, 'Current location cannot be empty'),
 
-  currentLocationName: z
-    .string({ message: 'Current location is required' })
-    .trim()
-    .min(1, 'Current location cannot be empty'),
-
-  isActive: z.boolean().optional(),
-});
+    isActive: z.boolean().optional(),
+  })
+  .strict();
 
 /**
  * Schema for validating POST /api/drivers request body.
@@ -79,6 +90,7 @@ export const createDriverSchema = driverObjectSchema.refine(
  */
 export const updateDriverSchema = driverObjectSchema
   .partial()
+  .strict()
   .refine(
     (data) => Object.keys(data).length > 0,
     {

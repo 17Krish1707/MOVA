@@ -23,31 +23,33 @@ export const vehicleStatusEnum = z.enum(
 /**
  * Base plain Zod object schema for vehicle fields (no refinements or defaults).
  */
-const vehicleObjectSchema = z.object({
-  plateNumber: z
-    .string({ message: 'Plate number is required' })
-    .trim()
-    .min(1, 'Plate number cannot be empty')
-    .transform((val) => val.trim().toUpperCase()),
+const vehicleObjectSchema = z
+  .object({
+    plateNumber: z
+      .string({ message: 'Plate number is required' })
+      .trim()
+      .min(1, 'Plate number cannot be empty')
+      .transform((val) => val.trim().toUpperCase()),
 
-  type: vehicleTypeEnum,
+    type: vehicleTypeEnum,
 
-  capacityKg: z
-    .number({ message: 'Payload capacity (kg) is required' })
-    .min(1, 'Payload capacity must be at least 1 kg'),
+    capacityKg: z
+      .number({ message: 'Payload capacity (kg) is required' })
+      .min(1, 'Payload capacity must be at least 1 kg'),
 
-  fuelOrBatteryPercent: z
-    .number({ message: 'Charge/fuel percentage must be a number' })
-    .min(0, 'Charge/fuel percentage cannot be less than 0')
-    .max(100, 'Charge/fuel percentage cannot exceed 100')
-    .optional(),
+    fuelOrBatteryPercent: z
+      .number({ message: 'Charge/fuel percentage must be a number' })
+      .min(0, 'Charge/fuel percentage cannot be less than 0')
+      .max(100, 'Charge/fuel percentage cannot exceed 100')
+      .optional(),
 
-  status: vehicleStatusEnum.optional(),
+    status: vehicleStatusEnum.optional(),
 
-  assignedDriverName: z.string().trim().nullable().optional(),
+    assignedDriverName: z.string().trim().nullable().optional(),
 
-  isActive: z.boolean().optional(),
-});
+    isActive: z.boolean().optional(),
+  })
+  .strict();
 
 /**
  * Schema for validating POST /api/vehicles request body.
@@ -66,6 +68,7 @@ export const createVehicleSchema = vehicleObjectSchema.refine(
  */
 export const updateVehicleSchema = vehicleObjectSchema
   .partial()
+  .strict()
   .refine(
     (data) => Object.keys(data).length > 0,
     {

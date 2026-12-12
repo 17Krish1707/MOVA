@@ -12,6 +12,7 @@ interface CustomError extends Error {
   errors?: Record<string, { message: string }>;
   keyValue?: Record<string, unknown>;
   issues?: Array<{ path: (string | number)[]; message: string }>;
+  type?: string;
 }
 
 /**
@@ -129,6 +130,10 @@ export const errorHandler = (
     // 5. Malformed JSON body in request
     else if (err instanceof SyntaxError && 'body' in err) {
       operationalError = handleJsonSyntaxError();
+    }
+    // 6. Oversized request payload (express.json limit)
+    else if (err.type === 'entity.too.large' || err.statusCode === 413) {
+      operationalError = new AppError(413, 'Request payload exceeds the 100kb size limit.');
     }
 
     if (operationalError) {

@@ -32,7 +32,6 @@ export interface CreateDriverInput {
   status?: DriverStatusType;
   vehicleId?: string;
   vehiclePlate: string;
-  completedDeliveriesToday?: number;
   rating?: number;
   batteryPercent?: number;
   currentLocationName: string;
