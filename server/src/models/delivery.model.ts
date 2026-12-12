@@ -10,6 +10,8 @@ export interface IDelivery extends Document {
   driverName?: string | null;
   vehicleId?: mongoose.Types.ObjectId | string | null;
   vehiclePlate?: string | null;
+  deliveredAt?: Date | null;
+  completedByDriver?: mongoose.Types.ObjectId | string | null;
   status: 'pending' | 'in_transit' | 'delayed' | 'delivered' | 'cancelled';
   priority: 'low' | 'normal' | 'high' | 'urgent';
   eta: Date;
@@ -64,6 +66,15 @@ const deliverySchema = new Schema<IDelivery>(
     },
     vehiclePlate: {
       type: String,
+      default: null,
+    },
+    deliveredAt: {
+      type: Date,
+      default: null,
+    },
+    completedByDriver: {
+      type: Schema.Types.ObjectId,
+      ref: 'Driver',
       default: null,
     },
     status: {

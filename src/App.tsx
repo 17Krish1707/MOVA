@@ -290,7 +290,7 @@ export const App: React.FC = () => {
       }
     }
 
-    const activeDeliveries = pendingDeliveries + inTransitDeliveries + delayedDeliveries;
+    const activeDeliveries = inTransitDeliveries + delayedDeliveries;
     const totalNonCancelled = deliveries.length - cancelledDeliveries;
     const completionRate =
       totalNonCancelled > 0

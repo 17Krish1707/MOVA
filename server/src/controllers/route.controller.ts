@@ -446,12 +446,19 @@ export const completeRouteStop = catchAsync(
           );
         }
 
+        const completedAtNow = new Date();
         const updatedDelivery = await Delivery.findOneAndUpdate(
           {
             _id: delivery._id,
             status: { $nin: ['delivered', 'cancelled'] },
           },
-          { $set: { status: 'delivered' } },
+          {
+            $set: {
+              status: 'delivered',
+              deliveredAt: delivery.deliveredAt ?? completedAtNow,
+              completedByDriver: delivery.driverId ?? route.driverId,
+            },
+          },
           { returnDocument: 'after', session }
         );
 

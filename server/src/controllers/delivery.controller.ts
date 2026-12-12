@@ -373,12 +373,18 @@ export const updateDelivery = catchAsync(
             );
           }
 
+          const updateFields: Record<string, unknown> = { ...req.body };
+          if (req.body.status === 'delivered') {
+            updateFields.deliveredAt = existingDelivery.deliveredAt ?? new Date();
+            updateFields.completedByDriver = existingDelivery.driverId ?? null;
+          }
+
           const updatedDelivery = await Delivery.findOneAndUpdate(
             {
               _id: id,
               status: { $nin: TERMINAL_DELIVERY_STATUSES },
             },
-            req.body,
+            { $set: updateFields },
             {
               returnDocument: 'after',
               runValidators: true,

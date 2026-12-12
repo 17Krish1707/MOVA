@@ -1,7 +1,52 @@
 import { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
+import { Delivery } from '../models/delivery.model';
 import { Driver } from '../models/driver.model';
 import { AppError, catchAsync } from '../utils';
+
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+
+/**
+ * Returns the UTC [start, end) boundaries for the current operational day in Asia/Kolkata (UTC+05:30).
+ */
+export const getOperationalDayBoundariesIST = (now: Date = new Date()): { startOfDayUtc: Date; endOfDayUtc: Date } => {
+  const istNow = new Date(now.getTime() + IST_OFFSET_MS);
+  const year = istNow.getUTCFullYear();
+  const month = istNow.getUTCMonth();
+  const date = istNow.getUTCDate();
+  const startOfDayUtc = new Date(Date.UTC(year, month, date, 0, 0, 0, 0) - IST_OFFSET_MS);
+  const endOfDayUtc = new Date(startOfDayUtc.getTime() + 24 * 60 * 60 * 1000);
+  return { startOfDayUtc, endOfDayUtc };
+};
+
+/**
+ * Aggregates today's completed delivery counts from Delivery records, keyed by driver ID string.
+ */
+const getCompletedDropsTodayMap = async (
+  driverIds?: mongoose.Types.ObjectId[]
+): Promise<Map<string, number>> => {
+  const { startOfDayUtc, endOfDayUtc } = getOperationalDayBoundariesIST();
+
+  const matchStage: Record<string, unknown> = {
+    status: 'delivered',
+    deliveredAt: { $gte: startOfDayUtc, $lt: endOfDayUtc },
+    completedByDriver:
+      driverIds && driverIds.length > 0 ? { $in: driverIds } : { $ne: null },
+  };
+
+  const rows = await Delivery.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+    { $match: matchStage },
+    { $group: { _id: '$completedByDriver', count: { $sum: 1 } } },
+  ]);
+
+  const map = new Map<string, number>();
+  for (const row of rows) {
+    if (row._id) {
+      map.set(String(row._id), row.count);
+    }
+  }
+  return map;
+};
 
 /**
  * @desc    Get all drivers (newest first)
@@ -10,8 +55,17 @@ import { AppError, catchAsync } from '../utils';
  */
 export const getDrivers = catchAsync(
   async (_req: Request, res: Response, _next: NextFunction): Promise<void> => {
-    const drivers = await Driver.find().sort({ createdAt: -1 });
-    res.status(200).json(drivers);
+    const drivers = await Driver.find().sort({ createdAt: -1 }).lean();
+    const driverIds = drivers.map((d) => d._id as mongoose.Types.ObjectId);
+    const countsMap =
+      driverIds.length > 0 ? await getCompletedDropsTodayMap(driverIds) : new Map<string, number>();
+
+    const enrichedDrivers = drivers.map((driver) => ({
+      ...driver,
+      completedDeliveriesToday: countsMap.get(String(driver._id)) ?? 0,
+    }));
+
+    res.status(200).json(enrichedDrivers);
   }
 );
 
@@ -28,12 +82,16 @@ export const getDriverById = catchAsync(
       return next(new AppError(400, `Invalid driver ID format: '${id}'`));
     }
 
-    const driver = await Driver.findById(id);
+    const driver = await Driver.findById(id).lean();
     if (!driver) {
       return next(new AppError(404, `Driver with ID '${id}' not found`));
     }
 
-    res.status(200).json(driver);
+    const countsMap = await getCompletedDropsTodayMap([driver._id as mongoose.Types.ObjectId]);
+    res.status(200).json({
+      ...driver,
+      completedDeliveriesToday: countsMap.get(String(driver._id)) ?? 0,
+    });
   }
 );
 
@@ -63,7 +121,10 @@ export const createDriver = catchAsync(
     });
 
     const savedDriver = await driver.save();
-    res.status(201).json(savedDriver);
+    res.status(201).json({
+      ...savedDriver.toObject(),
+      completedDeliveriesToday: 0,
+    });
   }
 );
 
@@ -132,7 +193,11 @@ export const updateDriver = catchAsync(
       return next(new AppError(404, `Driver with ID '${id}' not found`));
     }
 
-    res.status(200).json(updatedDriver);
+    const countsMap = await getCompletedDropsTodayMap([updatedDriver._id as mongoose.Types.ObjectId]);
+    res.status(200).json({
+      ...updatedDriver.toObject(),
+      completedDeliveriesToday: countsMap.get(String(updatedDriver._id)) ?? 0,
+    });
   }
 );
 
@@ -162,6 +227,10 @@ export const deactivateDriver = catchAsync(
       return next(new AppError(404, `Driver with ID '${id}' not found`));
     }
 
-    res.status(200).json(deactivatedDriver);
+    const countsMap = await getCompletedDropsTodayMap([deactivatedDriver._id as mongoose.Types.ObjectId]);
+    res.status(200).json({
+      ...deactivatedDriver.toObject(),
+      completedDeliveriesToday: countsMap.get(String(deactivatedDriver._id)) ?? 0,
+    });
   }
 );
