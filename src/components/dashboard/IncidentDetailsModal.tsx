@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import {
-  X,
   AlertTriangle,
-  Clock,
-  Package,
   CheckCircle2,
-  Edit3,
+  Clock,
+  Lock,
+  Package,
+  Pencil,
   Loader2,
 } from 'lucide-react';
-import type { Incident } from '../../types/dashboard';
+import { Incident, IncidentSeverity } from '../../types/dashboard';
+import { DrawerShell } from '../common/DrawerShell';
 
 interface IncidentDetailsModalProps {
   incident: Incident | null;
@@ -18,6 +19,24 @@ interface IncidentDetailsModalProps {
   isResolving: boolean;
 }
 
+const SEVERITY_BADGE: Record<
+  IncidentSeverity,
+  { label: string; classes: string }
+> = {
+  high: {
+    label: 'High Severity',
+    classes: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+  },
+  medium: {
+    label: 'Medium Severity',
+    classes: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+  },
+  low: {
+    label: 'Low Severity',
+    classes: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
+  },
+};
+
 export const IncidentDetailsModal: React.FC<IncidentDetailsModalProps> = ({
   incident,
   onClose,
@@ -25,158 +44,175 @@ export const IncidentDetailsModal: React.FC<IncidentDetailsModalProps> = ({
   onResolve,
   isResolving,
 }) => {
-  const [resolutionNotes, setResolutionNotes] = useState<string>('');
+  const notesId = useId();
+  const [resolutionNotes, setResolutionNotes] = useState('');
 
-  if (!incident) return null;
+  useEffect(() => {
+    setResolutionNotes(incident?.resolutionNotes ?? '');
+  }, [incident]);
 
-  const severityBadge = {
-    high: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
-    medium: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    low: 'bg-slate-700/40 text-slate-300 border-slate-700',
-  }[incident.severity];
+  const severityMeta = incident
+    ? SEVERITY_BADGE[incident.severity]
+    : SEVERITY_BADGE.medium;
 
-  const handleResolveSubmit = async () => {
+  const handleResolve = async () => {
+    if (!incident || incident.resolved || isResolving) return;
     await onResolve(incident.id, resolutionNotes.trim() || undefined);
-    setResolutionNotes('');
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="incident-details-title"
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-lg bg-slate-900 border-l border-slate-800 h-full flex flex-col justify-between shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-300"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div>
-          <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/40">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className={`px-2 py-0.5 text-[10px] font-bold uppercase rounded border ${severityBadge}`}>
-                    {incident.severity} Severity
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 text-[10px] font-bold uppercase rounded border ${
-                      incident.resolved
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                        : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                    }`}
-                  >
-                    {incident.resolved ? 'Resolved' : 'Open'}
-                  </span>
-                </div>
-                <h3 id="incident-details-title" className="text-lg font-extrabold text-white mt-1">
-                  {incident.type}
-                </h3>
-              </div>
-            </div>
-
-            <button
-              onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-              aria-label="Close incident details"
+    <DrawerShell
+      isOpen={Boolean(incident)}
+      onClose={onClose}
+      title={incident ? incident.type : 'Incident Details'}
+      subtitle={incident ? `Reported ${incident.timestamp}` : undefined}
+      headerLeft={
+        <div className="w-9 h-9 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center shrink-0">
+          <AlertTriangle className="w-4 h-4 text-sky-400" />
+        </div>
+      }
+      headerActions={
+        incident ? (
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${severityMeta.classes}`}
             >
-              <X className="w-5 h-5" />
-            </button>
+              {severityMeta.label}
+            </span>
+            <span
+              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                incident.resolved
+                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                  : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+              }`}
+            >
+              {incident.resolved ? 'Resolved' : 'Open'}
+            </span>
           </div>
+        ) : undefined
+      }
+      disableClose={isResolving}
+      footer={
+        incident && (
+          <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isResolving}
+              className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors disabled:opacity-50"
+            >
+              Close
+            </button>
 
-          <div className="p-6 space-y-6">
-            <div className="p-4 rounded-xl bg-slate-950/50 border border-slate-800 space-y-3 text-sm">
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  <Package className="w-3.5 h-3.5" /> Linked Delivery
-                </span>
-                <span className="font-mono font-bold text-cyan-400">
-                  {incident.trackingCode || 'General (Unlinked)'}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" /> Reported
-                </span>
-                <span className="text-slate-200 font-medium">{incident.timestamp}</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Incident Description
-              </h4>
-              <p className="p-4 rounded-xl bg-slate-950/50 border border-slate-800 text-sm text-slate-200 leading-relaxed">
-                {incident.description}
-              </p>
-            </div>
-
-            {incident.resolved ? (
-              <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 space-y-1.5">
-                <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Resolved Incident</span>
-                </div>
-                {incident.resolutionNotes && (
-                  <p className="text-xs text-slate-300 mt-1">{incident.resolutionNotes}</p>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Resolution Notes (Optional)
-                </label>
-                <textarea
-                  rows={3}
-                  value={resolutionNotes}
-                  onChange={(e) => setResolutionNotes(e.target.value)}
-                  placeholder="Add resolution summary before marking resolved..."
+            {!incident.resolved && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onEdit(incident)}
                   disabled={isResolving}
-                  className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-                />
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 transition-colors disabled:opacity-50"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResolve}
+                  disabled={isResolving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition-colors disabled:opacity-50"
+                >
+                  {isResolving ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  )}
+                  Mark Resolved
+                </button>
               </div>
             )}
           </div>
-        </div>
-
-        <div className="p-6 border-t border-slate-800 bg-slate-950/60 flex items-center gap-2.5">
-          {!incident.resolved && (
-            <>
-              <button
-                onClick={() => onEdit(incident)}
-                className="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-colors flex items-center gap-1.5"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Edit</span>
-              </button>
-
-              <button
-                onClick={handleResolveSubmit}
-                disabled={isResolving}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 disabled:opacity-60"
-              >
-                {isResolving ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                )}
-                <span>Mark Resolved</span>
-              </button>
-            </>
+        )
+      }
+    >
+      {incident && (
+        <div className="space-y-5">
+          {incident.resolved && (
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 flex items-start gap-2.5 text-xs text-emerald-300">
+              <Lock className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+              <div>
+                <div className="font-semibold">Resolved Record Locked</div>
+                <div className="text-emerald-300/80 mt-0.5">
+                  Resolved incidents are preserved as immutable operational records and cannot be edited or reopened.
+                </div>
+              </div>
+            </div>
           )}
 
-          <button
-            onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors ml-auto"
-          >
-            Close
-          </button>
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+            <div className="text-[11px] uppercase tracking-wider font-semibold text-slate-500">
+              Description
+            </div>
+            <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">
+              {incident.description}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
+              <div className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 flex items-center gap-1.5">
+                <Package className="w-3.5 h-3.5" />
+                Linked Delivery
+              </div>
+              <div className="mt-1.5 font-mono text-sm font-semibold text-slate-100">
+                {incident.trackingCode ? incident.trackingCode : 'None'}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5">
+              <div className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                {incident.resolved ? 'Resolved At' : 'Reported At'}
+              </div>
+              <div className="mt-1.5 text-sm font-medium text-slate-200">
+                {incident.resolved && incident.resolvedAt
+                  ? new Date(incident.resolvedAt).toLocaleString()
+                  : incident.timestamp}
+              </div>
+            </div>
+          </div>
+
+          {!incident.resolved ? (
+            <div>
+              <label
+                htmlFor={notesId}
+                className="block text-xs font-medium text-slate-300 mb-1.5"
+              >
+                Resolution Notes (Optional)
+              </label>
+              <textarea
+                id={notesId}
+                rows={3}
+                value={resolutionNotes}
+                onChange={(e) => setResolutionNotes(e.target.value)}
+                disabled={isResolving}
+                placeholder="Document corrective actions taken before resolving..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 resize-none"
+              />
+            </div>
+          ) : (
+            incident.resolutionNotes && (
+              <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2">
+                <div className="text-[11px] uppercase tracking-wider font-semibold text-slate-500">
+                  Resolution Notes
+                </div>
+                <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap">
+                  {incident.resolutionNotes}
+                </p>
+              </div>
+            )
+          )}
         </div>
-      </div>
-    </div>
+      )}
+    </DrawerShell>
   );
 };

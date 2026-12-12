@@ -8,46 +8,49 @@ interface BadgeProps {
 }
 
 export const Badge: React.FC<BadgeProps> = ({ type, value, size = 'md' }) => {
-  const sizeClasses = size === 'sm' ? 'px-2 py-0.5 text-xs font-semibold' : 'px-2.5 py-1 text-xs font-bold';
+  const sizeClasses =
+    size === 'sm'
+      ? 'px-2 py-0.5 text-[11px] font-semibold'
+      : 'px-2.5 py-0.5 text-xs font-semibold';
 
   if (type === 'status') {
     switch (value as DeliveryStatus) {
       case 'in_transit':
         return (
-          <span className={`inline-flex items-center gap-1.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 ${sizeClasses}`}>
-            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
+          <span className={`inline-flex items-center gap-1.5 rounded-md bg-sky-500/10 text-sky-400 border border-sky-500/20 ${sizeClasses}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
             In Transit
           </span>
         );
       case 'pending':
         return (
-          <span className={`inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 ${sizeClasses}`}>
+          <span className={`inline-flex items-center gap-1.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20 ${sizeClasses}`}>
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
             Pending Dispatch
           </span>
         );
       case 'delayed':
         return (
-          <span className={`inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 ${sizeClasses}`}>
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping" />
+          <span className={`inline-flex items-center gap-1.5 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 ${sizeClasses}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
             Delayed
           </span>
         );
       case 'delivered':
         return (
-          <span className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 ${sizeClasses}`}>
+          <span className={`inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 ${sizeClasses}`}>
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             Delivered
           </span>
         );
       case 'cancelled':
         return (
-          <span className={`inline-flex items-center gap-1.5 rounded-full bg-slate-500/10 text-slate-400 border border-slate-500/20 ${sizeClasses}`}>
+          <span className={`inline-flex items-center gap-1.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700 ${sizeClasses}`}>
             Cancelled
           </span>
         );
       default:
-        return <span className={`rounded-full bg-slate-800 text-slate-300 ${sizeClasses}`}>{String(value)}</span>;
+        return <span className={`rounded-md bg-slate-800 text-slate-300 ${sizeClasses}`}>{String(value)}</span>;
     }
   }
 
@@ -84,29 +87,29 @@ export const Badge: React.FC<BadgeProps> = ({ type, value, size = 'md' }) => {
     switch (value as DriverStatusType) {
       case 'available':
         return (
-          <span className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 ${sizeClasses}`}>
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          <span className={`inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 ${sizeClasses}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             Available
           </span>
         );
       case 'on_delivery':
         return (
-          <span className={`inline-flex items-center gap-1.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 ${sizeClasses}`}>
-            <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
+          <span className={`inline-flex items-center gap-1.5 rounded-md bg-sky-500/10 text-sky-400 border border-sky-500/20 ${sizeClasses}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
             On Delivery
           </span>
         );
       case 'resting':
         return (
-          <span className={`inline-flex items-center gap-1.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 ${sizeClasses}`}>
-            <span className="h-2 w-2 rounded-full bg-indigo-400" />
+          <span className={`inline-flex items-center gap-1.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700 ${sizeClasses}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
             Break
           </span>
         );
       case 'offline':
         return (
-          <span className={`inline-flex items-center gap-1.5 rounded-full bg-slate-700/30 text-slate-400 border border-slate-700/50 ${sizeClasses}`}>
-            <span className="h-2 w-2 rounded-full bg-slate-500" />
+          <span className={`inline-flex items-center gap-1.5 rounded-md bg-slate-800/80 text-slate-400 border border-slate-700/80 ${sizeClasses}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
             Offline
           </span>
         );

@@ -13,24 +13,19 @@ export const StatCards: React.FC<StatCardsProps> = ({ stats, isLoading, error })
     return (
       <div
         aria-label="Loading dashboard statistics"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 lg:gap-6 mb-8"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4"
       >
         {Array.from({ length: 5 }).map((_, index) => (
           <div
             key={index}
-            className="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col justify-between shadow-xl animate-pulse"
+            className="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3 animate-pulse"
           >
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-12 h-12 rounded-xl bg-slate-800" />
-              <div className="w-20 h-5 rounded-full bg-slate-800" />
+            <div className="flex items-center justify-between">
+              <div className="w-24 h-3 rounded bg-slate-800" />
+              <div className="w-4 h-4 rounded bg-slate-800" />
             </div>
-            <div>
-              <div className="w-28 h-3 rounded bg-slate-800 mb-2" />
-              <div className="w-16 h-8 rounded bg-slate-800" />
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-800/80">
-              <div className="w-36 h-3 rounded bg-slate-800" />
-            </div>
+            <div className="w-14 h-7 rounded bg-slate-800" />
+            <div className="w-32 h-3 rounded bg-slate-800" />
           </div>
         ))}
       </div>
@@ -43,42 +38,34 @@ export const StatCards: React.FC<StatCardsProps> = ({ stats, isLoading, error })
     {
       title: 'Active Deliveries',
       value: isUnavailable ? '--' : stats.activeDeliveries,
-      subtitle: isUnavailable ? 'Data unavailable' : 'Pending, in-transit & delayed',
+      subtitle: isUnavailable ? 'Data unavailable' : 'Currently in transit or delayed',
       icon: Truck,
-      iconBg: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-      glow: 'shadow-cyan-500/5',
-      badge: 'In Progress',
-      badgeColor: 'bg-cyan-500/20 text-cyan-300',
+      iconColor: 'text-sky-400',
+      valueColor: 'text-slate-100',
     },
     {
-      title: 'Pending Deliveries',
+      title: 'Pending Dispatch',
       value: isUnavailable ? '--' : stats.pendingDeliveries,
-      subtitle: isUnavailable ? 'Data unavailable' : 'Awaiting driver dispatch',
+      subtitle: isUnavailable ? 'Data unavailable' : 'Awaiting driver assignment',
       icon: Clock,
-      iconBg: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-      glow: 'shadow-amber-500/5',
-      badge: 'Needs Dispatch',
-      badgeColor: 'bg-amber-500/20 text-amber-300',
+      iconColor: 'text-amber-400',
+      valueColor: !isUnavailable && stats.pendingDeliveries > 0 ? 'text-amber-400' : 'text-slate-100',
     },
     {
-      title: 'Delayed Deliveries',
+      title: 'Delayed',
       value: isUnavailable ? '--' : stats.delayedDeliveries,
-      subtitle: isUnavailable ? 'Data unavailable' : 'Delayed en route',
+      subtitle: isUnavailable ? 'Data unavailable' : 'Requires dispatcher attention',
       icon: AlertTriangle,
-      iconBg: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-      glow: 'shadow-rose-500/5',
-      badge: 'Needs Attention',
-      badgeColor: 'bg-rose-500/20 text-rose-300',
+      iconColor: 'text-rose-400',
+      valueColor: !isUnavailable && stats.delayedDeliveries > 0 ? 'text-rose-400' : 'text-slate-100',
     },
     {
-      title: 'Delivered Deliveries',
+      title: 'Delivered',
       value: isUnavailable ? '--' : stats.deliveredDeliveries,
-      subtitle: isUnavailable ? 'Data unavailable' : 'Successfully completed',
+      subtitle: isUnavailable ? 'Data unavailable' : 'Completed manifests',
       icon: CheckCircle2,
-      iconBg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-      glow: 'shadow-emerald-500/5',
-      badge: 'Completed',
-      badgeColor: 'bg-emerald-500/20 text-emerald-300',
+      iconColor: 'text-emerald-400',
+      valueColor: 'text-emerald-400',
     },
     {
       title: 'Completion Rate',
@@ -86,51 +73,37 @@ export const StatCards: React.FC<StatCardsProps> = ({ stats, isLoading, error })
       subtitle: isUnavailable
         ? 'Data unavailable'
         : stats.totalNonCancelled > 0
-          ? `${stats.deliveredDeliveries} of ${stats.totalNonCancelled} non-cancelled orders`
-          : 'No non-cancelled orders yet',
+          ? `${stats.deliveredDeliveries} of ${stats.totalNonCancelled} non-cancelled`
+          : 'No non-cancelled orders',
       icon: Percent,
-      iconBg: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-      glow: 'shadow-blue-500/5',
-      badge: 'Fulfillment',
-      badgeColor: 'bg-blue-500/20 text-blue-300',
+      iconColor: 'text-sky-400',
+      valueColor: 'text-slate-100',
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 lg:gap-6 mb-8">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
       {cards.map((card) => {
         const Icon = card.icon;
         return (
           <div
             key={card.title}
-            className={`
-              glass-panel glass-panel-hover p-5 rounded-2xl border border-slate-800 flex flex-col justify-between shadow-xl ${card.glow}
-            `}
+            className="bg-slate-900 p-4 rounded-xl border border-slate-800 hover:border-slate-700 transition-colors flex flex-col justify-between"
           >
-            {/* Top row: Icon & Status Badge */}
-            <div className="flex items-center justify-between mb-3">
-              <div className={`p-3 rounded-xl border ${card.iconBg}`}>
-                <Icon className="w-6 h-6" />
-              </div>
-              <span className={`px-2.5 py-1 text-[11px] font-bold rounded-full border border-slate-700/50 ${card.badgeColor}`}>
-                {card.badge}
-              </span>
-            </div>
-
-            {/* Middle row: Large Metric Value */}
-            <div>
-              <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider truncate">
                 {card.title}
-              </p>
-              <h3 className="text-3xl font-extrabold text-white tracking-tight">
-                {card.value}
-              </h3>
+              </span>
+              <Icon className={`w-4 h-4 shrink-0 ${card.iconColor}`} />
             </div>
 
-            {/* Bottom row: Factual descriptive subtitle */}
-            <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center text-xs text-slate-400">
-              <span className="truncate">{card.subtitle}</span>
-            </div>
+            <p className={`text-2xl font-bold font-mono tabular-nums mt-2 ${card.valueColor}`}>
+              {card.value}
+            </p>
+
+            <p className="text-[11px] text-slate-500 mt-2 pt-2 border-t border-slate-800/80 truncate">
+              {card.subtitle}
+            </p>
           </div>
         );
       })}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
-import { StatCards } from './components/dashboard/StatCards';
+import { OverviewView } from './components/dashboard/OverviewView';
 import { DeliveriesTable } from './components/dashboard/DeliveriesTable';
 import { DriverStatus } from './components/dashboard/DriverStatus';
 import { VehiclesView } from './components/dashboard/VehiclesView';
@@ -808,132 +808,75 @@ export const App: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
         {/* Top Sticky Header */}
         <Header
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
+          activeTab={activeTab}
           onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
           incidents={incidents}
         />
 
         {/* Dynamic Main Workspace Container */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
-          {/* Active Navigation Context Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-800/80">
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-white capitalize">
-                {activeTab === 'overview' ? 'Dispatcher Control Room' : `${activeTab} Management`}
-              </h1>
-              <p className="text-xs text-slate-400 mt-1">
-                MOVA Last-Mile Operations Hub • Dynamic Fleet & Route Coordination
-              </p>
-            </div>
-
-            {/* Quick Status Pill */}
-            <div className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 self-start sm:self-auto">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-              <span className="text-slate-300">Live Telematics Sync</span>
-            </div>
-          </div>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6">
 
           {/* Conditional View Rendering based on activeTab */}
           {activeTab === 'overview' && (
-            <>
-              {/* Key Metrics Cards */}
-              <StatCards stats={stats} isLoading={isLoading} error={error} />
-
-              {/* Deliveries Table */}
-              {isLoading ? (
-                <div className="flex flex-col items-center justify-center p-8 bg-slate-900 border border-slate-800 rounded-xl space-y-3">
-                  <div className="w-8 h-8 border-4 border-cyan-500 border-t-transparent rounded-full animate-spin"></div>
-                  <p className="text-slate-400 text-sm">Loading delivery telemetry...</p>
-                </div>
-              ) : error ? (
-                <div className="p-4 bg-red-950/40 border border-red-900/50 rounded-xl text-center">
-                  <p className="text-red-400 text-sm font-semibold">Failed to connect to Dispatch server</p>
-                  <p className="text-red-300/80 text-xs mt-1">{error}</p>
-                </div>
-              ) : (
-                <DeliveriesTable
-                  deliveries={deliveries}
-                  onSelectDelivery={(delivery) => setSelectedDelivery(delivery)}
-                  onCreateDelivery={() => {
-                    setMutationError(null);
-                    setIsCreateModalOpen(true);
-                  }}
-                  onDispatchDelivery={(delivery) => {
-                    setDispatchError(null);
-                    setDispatchTargetDelivery(delivery ?? null);
-                    setIsDispatchModalOpen(true);
-                  }}
-                  onEditDelivery={(delivery) => {
-                    setMutationError(null);
-                    setEditingDelivery(delivery);
-                  }}
-                  onDeleteDelivery={(delivery) => {
-                    setMutationError(null);
-                    setDeletingDelivery(delivery);
-                  }}
-                  searchQuery={searchQuery}
-                />
-              )}
-
-              {/* Driver Status Fleet Overview */}
-              <DriverStatus
-                drivers={drivers}
-                isLoading={isDriversLoading}
-                error={driversError}
-                onRetry={fetchDrivers}
-                onAddDriver={() => {
-                  setEditingDriver(null);
-                  setDriverMutationError(null);
-                  setIsDriverFormOpen(true);
-                }}
-                onEditDriver={(driver) => {
-                  setEditingDriver(driver);
-                  setDriverMutationError(null);
-                  setIsDriverFormOpen(true);
-                }}
-                onSelectDriver={(driver) => setSelectedDriver(driver)}
-                onToggleActive={handleToggleDriverActive}
-                togglingDriverId={togglingDriverId}
-              />
-            </>
+            <OverviewView
+              stats={stats}
+              deliveries={deliveries}
+              isDeliveriesLoading={isLoading}
+              deliveriesError={error}
+              onRetryDeliveries={fetchDeliveries}
+              drivers={drivers}
+              isDriversLoading={isDriversLoading}
+              driversError={driversError}
+              onRetryDrivers={fetchDrivers}
+              vehicles={vehicles}
+              isVehiclesLoading={isVehiclesLoading}
+              vehiclesError={vehiclesError}
+              onRetryVehicles={fetchVehicles}
+              incidents={incidents}
+              isIncidentsLoading={isIncidentsLoading}
+              incidentsError={incidentsError}
+              onRetryIncidents={fetchIncidents}
+              onSelectDelivery={(delivery) => setSelectedDelivery(delivery)}
+              onCreateDelivery={() => {
+                setMutationError(null);
+                setIsCreateModalOpen(true);
+              }}
+              onDispatchDelivery={(delivery) => {
+                setDispatchError(null);
+                setDispatchTargetDelivery(delivery ?? null);
+                setIsDispatchModalOpen(true);
+              }}
+              onNavigate={(tab) => setActiveTab(tab)}
+            />
           )}
 
           {activeTab === 'orders' && (
-            isLoading ? (
-              <div className="flex flex-col items-center justify-center p-8 bg-slate-900 border border-slate-800 rounded-xl space-y-3">
-                <div className="w-8 h-8 border-4 border-cyan-500 border-t-transparent rounded-full animate-spin"></div>
-                <p className="text-slate-400 text-sm">Loading delivery telemetry...</p>
-              </div>
-            ) : error ? (
-              <div className="p-4 bg-red-950/40 border border-red-900/50 rounded-xl text-center">
-                <p className="text-red-400 text-sm font-semibold">Failed to connect to Dispatch server</p>
-                <p className="text-red-300/80 text-xs mt-1">{error}</p>
-              </div>
-            ) : (
-              <DeliveriesTable
-                deliveries={deliveries}
-                onSelectDelivery={(delivery) => setSelectedDelivery(delivery)}
-                onCreateDelivery={() => {
-                  setMutationError(null);
-                  setIsCreateModalOpen(true);
-                }}
-                onDispatchDelivery={(delivery) => {
-                  setDispatchError(null);
-                  setDispatchTargetDelivery(delivery ?? null);
-                  setIsDispatchModalOpen(true);
-                }}
-                onEditDelivery={(delivery) => {
-                  setMutationError(null);
-                  setEditingDelivery(delivery);
-                }}
-                onDeleteDelivery={(delivery) => {
-                  setMutationError(null);
-                  setDeletingDelivery(delivery);
-                }}
-                searchQuery={searchQuery}
-              />
-            )
+            <DeliveriesTable
+              deliveries={deliveries}
+              isLoading={isLoading}
+              error={error}
+              onRetry={fetchDeliveries}
+              onSelectDelivery={(delivery) => setSelectedDelivery(delivery)}
+              onCreateDelivery={() => {
+                setMutationError(null);
+                setIsCreateModalOpen(true);
+              }}
+              onDispatchDelivery={(delivery) => {
+                setDispatchError(null);
+                setDispatchTargetDelivery(delivery ?? null);
+                setIsDispatchModalOpen(true);
+              }}
+              onEditDelivery={(delivery) => {
+                setMutationError(null);
+                setEditingDelivery(delivery);
+              }}
+              onDeleteDelivery={(delivery) => {
+                setMutationError(null);
+                setDeletingDelivery(delivery);
+              }}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+            />
           )}
 
           {activeTab === 'drivers' && (

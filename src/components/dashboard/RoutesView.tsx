@@ -1,16 +1,18 @@
-import React, { useState, useMemo } from 'react';
-import type { Route, RouteStatus } from '../../types/dashboard';
+import React, { useMemo, useState } from 'react';
 import {
   MapPin,
   Plus,
-  Search,
-  Loader2,
-  AlertCircle,
-  RefreshCw,
+  User,
+  Truck,
+  ArrowRight,
   CheckCircle2,
   Clock,
   Navigation,
 } from 'lucide-react';
+import { Route, RouteStatus } from '../../types/dashboard';
+import { Panel } from '../common/Panel';
+import { FilterToolbar, FilterTabOption } from '../common/FilterToolbar';
+import { LoadingState, ErrorState, EmptyState } from '../common/StateFeedback';
 
 interface RoutesViewProps {
   routes: Route[];
@@ -21,6 +23,26 @@ interface RoutesViewProps {
   onSelectRoute?: (route: Route) => void;
 }
 
+type StatusFilter = 'all' | RouteStatus;
+
+const STATUS_BADGE: Record<
+  RouteStatus,
+  { label: string; classes: string }
+> = {
+  planned: {
+    label: 'Planned',
+    classes: 'bg-slate-800 text-slate-300 border-slate-700',
+  },
+  in_progress: {
+    label: 'In Progress',
+    classes: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
+  },
+  completed: {
+    label: 'Completed',
+    classes: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+  },
+};
+
 export const RoutesView: React.FC<RoutesViewProps> = ({
   routes,
   isLoading = false,
@@ -29,223 +51,264 @@ export const RoutesView: React.FC<RoutesViewProps> = ({
   onCreateRoute,
   onSelectRoute,
 }) => {
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<RouteStatus | 'all'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
-  const filteredRoutes = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-
-    return routes.filter((r) => {
-      const matchesStatus = statusFilter === 'all' || r.status === statusFilter;
-      const matchesSearch =
-        query === '' ||
-        r.routeCode.toLowerCase().includes(query) ||
-        r.driverName.toLowerCase().includes(query) ||
-        r.vehiclePlate.toLowerCase().includes(query) ||
-        r.stops.some((s) => s.trackingCode.toLowerCase().includes(query));
-
-      return matchesStatus && matchesSearch;
-    });
-  }, [routes, searchQuery, statusFilter]);
-
-  const activeCount = useMemo(
-    () => routes.filter((r) => r.status === 'in_progress').length,
+  const counts = useMemo(
+    () => ({
+      all: routes.length,
+      planned: routes.filter((r) => r.status === 'planned').length,
+      in_progress: routes.filter((r) => r.status === 'in_progress').length,
+      completed: routes.filter((r) => r.status === 'completed').length,
+    }),
     [routes]
   );
 
-  const renderStatusBadge = (status: RouteStatus) => {
-    switch (status) {
-      case 'planned':
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 text-xs font-bold border border-amber-500/20 inline-flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5" />
-            Planned
-          </span>
-        );
-      case 'in_progress':
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-400 text-xs font-bold border border-cyan-500/20 inline-flex items-center gap-1">
-            <Navigation className="w-3.5 h-3.5" />
-            In Progress
-          </span>
-        );
-      case 'completed':
-        return (
-          <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-bold border border-emerald-500/20 inline-flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            Completed
-          </span>
-        );
-    }
-  };
+  const filterTabs: FilterTabOption[] = useMemo(
+    () => [
+      { id: 'all', label: 'All', count: counts.all },
+      { id: 'planned', label: 'Planned', count: counts.planned },
+      { id: 'in_progress', label: 'In Progress', count: counts.in_progress },
+      { id: 'completed', label: 'Completed', count: counts.completed },
+    ],
+    [counts]
+  );
+
+  const filteredRoutes = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return routes.filter((route) => {
+      if (statusFilter !== 'all' && route.status !== statusFilter) {
+        return false;
+      }
+      if (!query) return true;
+      return (
+        route.routeCode.toLowerCase().includes(query) ||
+        route.driverName.toLowerCase().includes(query) ||
+        route.vehiclePlate.toLowerCase().includes(query) ||
+        route.stops.some(
+          (s) =>
+            s.trackingCode.toLowerCase().includes(query) ||
+            s.destinationAddress.toLowerCase().includes(query) ||
+            s.destinationCity.toLowerCase().includes(query) ||
+            s.customerName.toLowerCase().includes(query)
+        )
+      );
+    });
+  }, [routes, searchQuery, statusFilter]);
 
   return (
-    <div className="glass-panel rounded-2xl border border-slate-800 p-6 shadow-xl">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <MapPin className="w-5 h-5 text-indigo-400" />
-            <h2 className="text-lg font-extrabold text-white tracking-tight">Delivery Routes</h2>
-          </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Ordered delivery stop sequencing, route execution, and completion tracking
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="px-3 py-1.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-xs font-bold">
-            {activeCount} In Progress / {routes.length} Total
-          </span>
-
-          {onCreateRoute && (
+    <div className="space-y-4">
+      <Panel
+        title="Routes & Stops"
+        subtitle="Multi-stop route planning, stop sequencing, and live execution"
+        icon={<Navigation className="w-4 h-4 text-sky-400" />}
+        headerRight={
+          onCreateRoute && (
             <button
+              type="button"
               onClick={onCreateRoute}
-              className="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs transition-colors flex items-center gap-2 shadow-lg shadow-indigo-500/20 shrink-0"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors"
             >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Create Route</span>
+              <Plus className="w-3.5 h-3.5" />
+              Create Route
             </button>
+          )
+        }
+      >
+        <FilterToolbar
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search route code, driver, plate, tracking code..."
+          tabs={filterTabs}
+          activeTab={statusFilter}
+          onTabChange={(id) => setStatusFilter(id as StatusFilter)}
+        />
+
+        <div className="mt-4">
+          {isLoading ? (
+            <LoadingState message="Loading routes..." />
+          ) : error ? (
+            <ErrorState message={error} onRetry={onRetry} />
+          ) : filteredRoutes.length === 0 ? (
+            <EmptyState
+              icon={<MapPin className="w-5 h-5" />}
+              title={
+                routes.length === 0
+                  ? 'No routes created yet'
+                  : 'No routes match your filters'
+              }
+              message={
+                routes.length === 0
+                  ? 'Create a multi-stop route from unassigned pending or delayed deliveries.'
+                  : 'Try clearing your search query or switching status tabs.'
+              }
+              action={
+                routes.length === 0 && onCreateRoute ? (
+                  <button
+                    type="button"
+                    onClick={onCreateRoute}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Create First Route
+                  </button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {filteredRoutes.map((route) => {
+                const statusMeta = STATUS_BADGE[route.status];
+                const progressPct =
+                  route.totalStops > 0
+                    ? Math.round((route.completedStops / route.totalStops) * 100)
+                    : 0;
+                const nextPendingIndex = route.stops.findIndex(
+                  (s) => s.status === 'pending'
+                );
+
+                return (
+                  <div
+                    key={route.id}
+                    onClick={() => onSelectRoute?.(route)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectRoute?.(route);
+                      }
+                    }}
+                    className="text-left rounded-xl border border-slate-800 bg-slate-950/60 hover:border-slate-700 hover:bg-slate-900/70 transition-colors p-4 flex flex-col gap-3.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-sm font-semibold text-slate-100 tabular-nums">
+                            {route.routeCode}
+                          </span>
+                          <span
+                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${statusMeta.classes}`}
+                          >
+                            {statusMeta.label}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                          <span className="inline-flex items-center gap-1.5">
+                            <User className="w-3.5 h-3.5 text-slate-500" />
+                            <span className="text-slate-200 font-medium">
+                              {route.driverName}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Truck className="w-3.5 h-3.5 text-slate-500" />
+                            <span className="font-mono text-slate-300">
+                              {route.vehiclePlate}
+                            </span>
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="font-mono text-sm font-semibold text-slate-100 tabular-nums">
+                          {route.completedStops}/{route.totalStops}
+                        </div>
+                        <div className="text-[11px] text-slate-500">stops</div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+                        <span>Execution progress</span>
+                        <span className="font-mono tabular-nums text-slate-300">
+                          {progressPct}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-300 ${
+                            route.status === 'completed'
+                              ? 'bg-emerald-500'
+                              : 'bg-sky-500'
+                          }`}
+                          style={{ width: `${progressPct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                      {route.stops.slice(0, 3).map((stop, idx) => {
+                        const isCompleted = stop.status === 'completed';
+                        const isNextActive =
+                          route.status === 'in_progress' &&
+                          idx === nextPendingIndex;
+
+                        return (
+                          <div
+                            key={stop.deliveryId}
+                            className="flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`w-5 h-5 rounded-md flex items-center justify-center font-mono text-[10px] font-semibold shrink-0 ${
+                                  isCompleted
+                                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                    : isNextActive
+                                    ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
+                                    : 'bg-slate-800 text-slate-400 border border-slate-700'
+                                }`}
+                              >
+                                {stop.sequence}
+                              </span>
+                              <span className="font-mono text-[11px] text-slate-300 shrink-0">
+                                {stop.trackingCode}
+                              </span>
+                              <span className="text-slate-400 truncate">
+                                {stop.destinationAddress}, {stop.destinationCity}
+                              </span>
+                            </div>
+                            <span className="shrink-0">
+                              {isCompleted ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                              ) : isNextActive ? (
+                                <span className="text-[10px] font-semibold text-sky-400 uppercase tracking-wider">
+                                  Next
+                                </span>
+                              ) : (
+                                <Clock className="w-3.5 h-3.5 text-slate-600" />
+                              )}
+                            </span>
+                          </div>
+                        );
+                      })}
+                      {route.stops.length > 3 && (
+                        <div className="text-[11px] text-slate-500 pl-7">
+                          +{route.stops.length - 3} more stop
+                          {route.stops.length - 3 === 1 ? '' : 's'}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
+                      <span className="text-slate-500">
+                        {route.status === 'planned'
+                          ? 'Ready to reorder or start'
+                          : route.status === 'in_progress'
+                          ? 'Click to manage stops'
+                          : 'Completed route record'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-sky-400 font-medium">
+                        Manage Route
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
-      </div>
-
-      {/* Search & Status Filters */}
-      <div className="flex flex-col md:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-            <Search className="w-4 h-4 text-slate-400" />
-          </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by route code, driver, vehicle plate, or stop tracking code..."
-            className="w-full pl-10 pr-16 py-2.5 bg-slate-950/60 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-all"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute inset-y-0 right-0 pr-3.5 text-xs text-slate-400 hover:text-slate-200"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1 p-1 bg-slate-950/80 rounded-xl border border-slate-800 self-start">
-          {(['all', 'planned', 'in_progress', 'completed'] as const).map((status) => {
-            const isSelected = statusFilter === status;
-            const labels = {
-              all: 'All',
-              planned: 'Planned',
-              in_progress: 'In Progress',
-              completed: 'Completed',
-            };
-            return (
-              <button
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  isSelected
-                    ? 'bg-indigo-500 text-white font-bold shadow'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {labels[status]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Loading / Error / Empty / List */}
-      {isLoading ? (
-        <div className="flex flex-col items-center justify-center p-10 bg-slate-950/40 border border-slate-800/80 rounded-xl space-y-3">
-          <Loader2 className="w-8 h-8 text-indigo-400 animate-spin" />
-          <p className="text-slate-400 text-sm">Loading routes...</p>
-        </div>
-      ) : error ? (
-        <div className="p-6 bg-red-950/40 border border-red-900/50 rounded-xl text-center space-y-3">
-          <div className="flex items-center justify-center gap-2 text-red-400 text-sm font-semibold">
-            <AlertCircle className="w-4 h-4" />
-            <span>Failed to load routes</span>
-          </div>
-          <p className="text-red-300/80 text-xs">{error}</p>
-          {onRetry && (
-            <button
-              onClick={onRetry}
-              className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Retry
-            </button>
-          )}
-        </div>
-      ) : filteredRoutes.length === 0 ? (
-        <div className="p-10 bg-slate-950/40 border border-slate-800/80 rounded-xl text-center">
-          <p className="text-slate-400 text-sm font-medium">
-            {routes.length === 0
-              ? 'No routes created yet. Dispatch deliveries and group them into an ordered route.'
-              : 'No routes match your current search or status filter.'}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredRoutes.map((r) => {
-            const progressPercent =
-              r.totalStops > 0
-                ? Math.round((r.completedStops / r.totalStops) * 100)
-                : 0;
-            return (
-              <div
-                key={r.id}
-                onClick={() => onSelectRoute?.(r)}
-                className={`p-5 rounded-xl bg-slate-950/60 border border-slate-800 transition-all ${
-                  onSelectRoute ? 'cursor-pointer hover:border-slate-700' : ''
-                }`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <span className="font-mono font-extrabold text-cyan-400 text-base">
-                    {r.routeCode}
-                  </span>
-                  {renderStatusBadge(r.status)}
-                </div>
-
-                <div className="space-y-2 py-3 border-y border-slate-800/80 text-xs">
-                  <div className="flex justify-between text-slate-400">
-                    <span>Driver & Vehicle:</span>
-                    <span className="font-semibold text-slate-200">
-                      {r.driverName} ({r.vehiclePlate})
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-slate-400">
-                    <span>Stops:</span>
-                    <span className="font-mono font-semibold text-slate-200">
-                      {r.totalStops} stop{r.totalStops === 1 ? '' : 's'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Progress bar */}
-                <div className="mt-4">
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="text-slate-400 font-medium">
-                      Progress ({r.completedStops} / {r.totalStops} stops)
-                    </span>
-                    <span className="font-mono font-bold text-cyan-400">{progressPercent}%</span>
-                  </div>
-                  <div className="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="bg-gradient-to-r from-cyan-500 to-blue-500 h-full rounded-full transition-all duration-500"
-                      style={{ width: `${progressPercent}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      </Panel>
     </div>
   );
 };

@@ -1,12 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { X, AlertTriangle, Loader2, AlertCircle } from 'lucide-react';
-import type {
+import React, { useEffect, useId, useState } from 'react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
+import {
   Delivery,
   Incident,
   IncidentCategory,
   IncidentSeverity,
 } from '../../types/dashboard';
-import type { CreateIncidentInput, UpdateIncidentInput } from '../../api/incidentApi';
+import {
+  CreateIncidentInput,
+  UpdateIncidentInput,
+} from '../../api/incidentApi';
+import { ModalShell } from '../common/ModalShell';
 
 interface IncidentFormModalProps {
   isOpen: boolean;
@@ -25,202 +29,200 @@ const CATEGORIES: IncidentCategory[] = [
   'Address Error',
 ];
 
-const SEVERITIES: IncidentSeverity[] = ['low', 'medium', 'high'];
+const SEVERITIES: { value: IncidentSeverity; label: string }[] = [
+  { value: 'low', label: 'Low — Minor operational note' },
+  { value: 'medium', label: 'Medium — Requires attention' },
+  { value: 'high', label: 'High — Urgent delivery impact' },
+];
 
 export const IncidentFormModal: React.FC<IncidentFormModalProps> = ({
   isOpen,
-  incident = null,
+  incident,
   deliveries,
   onClose,
   onSubmit,
   isSubmitting,
   serverError,
 }) => {
-  const isEditMode = incident !== null;
+  const formId = useId();
+  const deliverySelectId = useId();
+  const categorySelectId = useId();
+  const severitySelectId = useId();
+  const descriptionId = useId();
+
+  const isEdit = Boolean(incident);
 
   const [deliveryId, setDeliveryId] = useState<string>('');
   const [type, setType] = useState<IncidentCategory>('Traffic Delay');
   const [severity, setSeverity] = useState<IncidentSeverity>('medium');
-  const [description, setDescription] = useState<string>('');
+  const [description, setDescription] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-
-    if (incident) {
-      setDeliveryId(incident.deliveryId ?? '');
-      setType(incident.type);
-      setSeverity(incident.severity);
-      setDescription(incident.description);
-    } else {
-      setDeliveryId('');
-      setType('Traffic Delay');
-      setSeverity('medium');
-      setDescription('');
+    if (isOpen) {
+      setDeliveryId(incident?.deliveryId ?? '');
+      setType(incident?.type ?? 'Traffic Delay');
+      setSeverity(incident?.severity ?? 'medium');
+      setDescription(incident?.description ?? '');
+      setValidationError(null);
     }
-    setValidationError(null);
   }, [isOpen, incident]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setValidationError(null);
 
-    if (description.trim().length < 3) {
-      setValidationError('Description must be at least 3 characters.');
+    const trimmedDescription = description.trim();
+    if (trimmedDescription.length < 3) {
+      setValidationError('Description must be at least 3 characters long.');
       return;
     }
 
-    const payload: CreateIncidentInput = {
+    await onSubmit({
       deliveryId: deliveryId ? deliveryId : null,
       type,
       severity,
-      description: description.trim(),
-    };
-
-    await onSubmit(payload);
+      description: trimmedDescription,
+    });
   };
 
-  const displayError = validationError || serverError;
+  const combinedError = validationError || serverError;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="incident-form-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="p-6 border-b border-slate-800 flex items-center justify-between bg-slate-950/50">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 id="incident-form-title" className="text-lg font-extrabold text-white tracking-tight">
-                {isEditMode ? 'Edit Incident Report' : 'Report Delivery Incident'}
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {isEditMode
-                  ? 'Update incident details in MongoDB'
-                  : 'Log an operational delay, vehicle issue, or customer exception'}
-              </p>
-            </div>
-          </div>
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isEdit ? 'Edit Incident' : 'Report Operational Incident'}
+      subtitle={
+        isEdit
+          ? 'Update incident details while the case remains open'
+          : 'Log a delivery exception, delay, or fleet issue'
+      }
+      icon={<AlertTriangle className="w-4 h-4 text-sky-400" />}
+      maxWidthClass="max-w-lg"
+      disableClose={isSubmitting}
+      error={combinedError}
+      footer={
+        <>
           <button
+            type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors disabled:opacity-50"
-            aria-label="Close modal"
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors disabled:opacity-50"
           >
-            <X className="w-5 h-5" />
+            Cancel
           </button>
+          <button
+            type="submit"
+            form={formId}
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors disabled:opacity-50"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Saving...
+              </>
+            ) : isEdit ? (
+              'Save Changes'
+            ) : (
+              'Submit Incident'
+            )}
+          </button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label
+            htmlFor={deliverySelectId}
+            className="block text-xs font-medium text-slate-300 mb-1.5"
+          >
+            Linked Delivery (Optional)
+          </label>
+          <select
+            id={deliverySelectId}
+            value={deliveryId}
+            onChange={(e) => setDeliveryId(e.target.value)}
+            disabled={isSubmitting}
+            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+          >
+            <option value="">No linked delivery (general incident)</option>
+            {deliveries.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.trackingCode} — {d.customerName} ({d.status})
+              </option>
+            ))}
+          </select>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
-          {displayError && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-start gap-2.5 text-xs text-rose-300">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-              <span>{displayError}</span>
-            </div>
-          )}
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
-              Linked Delivery (Optional)
+            <label
+              htmlFor={categorySelectId}
+              className="block text-xs font-medium text-slate-300 mb-1.5"
+            >
+              Category
             </label>
             <select
-              value={deliveryId}
-              onChange={(e) => setDeliveryId(e.target.value)}
+              id={categorySelectId}
+              value={type}
+              onChange={(e) => setType(e.target.value as IncidentCategory)}
               disabled={isSubmitting}
-              className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-rose-500"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
             >
-              <option value="">General / No specific delivery</option>
-              {deliveries.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.trackingCode} — {d.customerName} ({d.status})
+              {CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                Category *
-              </label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as IncidentCategory)}
-                disabled={isSubmitting}
-                className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-rose-500"
-              >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                Severity *
-              </label>
-              <select
-                value={severity}
-                onChange={(e) => setSeverity(e.target.value as IncidentSeverity)}
-                disabled={isSubmitting}
-                className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-rose-500 capitalize"
-              >
-                {SEVERITIES.map((sev) => (
-                  <option key={sev} value={sev}>
-                    {sev.charAt(0).toUpperCase() + sev.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
           <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">
-              Description *
+            <label
+              htmlFor={severitySelectId}
+              className="block text-xs font-medium text-slate-300 mb-1.5"
+            >
+              Severity
             </label>
-            <textarea
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe what happened, location, and impact..."
+            <select
+              id={severitySelectId}
+              value={severity}
+              onChange={(e) => setSeverity(e.target.value as IncidentSeverity)}
               disabled={isSubmitting}
-              className="w-full px-3.5 py-2.5 bg-slate-950/80 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-rose-500"
-            />
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+            >
+              {SEVERITIES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
           </div>
+        </div>
 
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-colors disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold transition-colors flex items-center gap-2 disabled:opacity-60"
-            >
-              {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>{isEditMode ? 'Save Changes' : 'Report Incident'}</span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div>
+          <label
+            htmlFor={descriptionId}
+            className="block text-xs font-medium text-slate-300 mb-1.5"
+          >
+            Incident Description
+          </label>
+          <textarea
+            id={descriptionId}
+            rows={4}
+            value={description}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              setValidationError(null);
+            }}
+            placeholder="Describe what happened, operational impact, and immediate context..."
+            disabled={isSubmitting}
+            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 resize-none"
+          />
+        </div>
+      </form>
+    </ModalShell>
   );
 };
