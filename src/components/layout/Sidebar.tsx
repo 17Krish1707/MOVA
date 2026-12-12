@@ -7,12 +7,12 @@ import {
   MapPin,
   AlertTriangle,
   BarChart3,
-  Zap,
   ChevronRight,
   X,
   LogOut,
   ShieldCheck,
 } from 'lucide-react';
+import { MovaLogo } from '../common/MovaLogo';
 import type { NavigationTab } from '../../types/dashboard';
 import type { AuthUser } from '../../api/authApi';
 
@@ -87,19 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         {/* Brand Header */}
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-slate-950 shrink-0">
-              <Zap className="w-4 h-4 stroke-[2.5]" />
-            </div>
-            <div>
-              <span className="font-bold text-base tracking-tight text-slate-100 block leading-none">
-                MOVA
-              </span>
-              <span className="text-[11px] font-medium text-slate-400 block mt-1 leading-none">
-                Dispatch Console
-              </span>
-            </div>
-          </div>
+          <MovaLogo size="sm" subtitle="Dispatch Console" />
 
           <button
             type="button"
