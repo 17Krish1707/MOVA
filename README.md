@@ -74,8 +74,9 @@ flowchart LR
 - **Session-Based Authentication:** Server-managed `express-session` persisted in MongoDB Atlas (`HttpOnly` cookies, `Secure` in production, `SameSite=Lax` via Vercel same-origin `/api/*` rewrite, 8-hour lifetime, session ID regeneration on login, and server-side session destruction on logout).
 - **CSRF Protection:** Synchronized per-session CSRF tokens (`GET /api/auth/csrf`) required via `X-CSRF-Token` on state-changing requests—including `POST /api/auth/login` and `POST /api/auth/demo`—with token rotation on login.
 - **Role-Based Access Control (RBAC):**
-  - `admin` / `dispatcher`: Full operational access (`admin` also manages staff users via `/api/users`).
-  - `demo`: Interactive public recruiter role with full operational workflow access on the isolated `mova_demo` database, explicitly blocked (`403`) from `/api/users*` and user/role management.
+  - `admin`: Full access, including staff-user management (`/api/users`).
+  - `dispatcher`: Operational access (deliveries, dispatch, routes, and incidents), but cannot manage driver/vehicle master data, delete deliveries/routes, or manage users.
+  - `demo`: Interactive public recruiter role with operational workflow access on the isolated `mova_demo` database, explicitly blocked (`403`) from `/api/users*` and user/role management.
   - `viewer`: Read-only role with centralized mutation denial.
 - **API Hardening:** Helmet security headers, strict exact-origin `CORS_ORIGIN` allowlist (no wildcard with credentials), `Cache-Control: no-store` on API responses, and tiered `express-rate-limit` windows for general traffic, login, demo entry, and write endpoints.
 
