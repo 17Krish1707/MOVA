@@ -21,6 +21,7 @@ interface DriverDetailsModalProps {
   onEdit: (driver: Driver) => void;
   onToggleActive: (driver: Driver) => Promise<void>;
   isTogglingActive: boolean;
+  readOnly?: boolean;
 }
 
 export const DriverDetailsModal: React.FC<DriverDetailsModalProps> = ({
@@ -29,6 +30,7 @@ export const DriverDetailsModal: React.FC<DriverDetailsModalProps> = ({
   onEdit,
   onToggleActive,
   isTogglingActive,
+  readOnly = false,
 }) => {
   if (!driver) return null;
 
@@ -61,32 +63,36 @@ export const DriverDetailsModal: React.FC<DriverDetailsModalProps> = ({
       headerActions={<Badge type="driver" value={driver.status} size="sm" />}
       footer={
         <>
-          <button
-            type="button"
-            onClick={() => onEdit(driver)}
-            className="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
-          >
-            <Edit3 className="w-3.5 h-3.5 text-sky-400" />
-            <span>Edit Driver</span>
-          </button>
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                onClick={() => onEdit(driver)}
+                className="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
+              >
+                <Edit3 className="w-3.5 h-3.5 text-sky-400" />
+                <span>Edit Driver</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => onToggleActive(driver)}
-            disabled={isTogglingActive}
-            className={`py-2 px-3.5 rounded-lg font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 border disabled:opacity-60 ${
-              driver.isActive
-                ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/25'
-                : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/25'
-            }`}
-          >
-            {isTogglingActive ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Power className="w-3.5 h-3.5" />
-            )}
-            <span>{driver.isActive ? 'Deactivate' : 'Activate'}</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => onToggleActive(driver)}
+                disabled={isTogglingActive}
+                className={`py-2 px-3.5 rounded-lg font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 border disabled:opacity-60 ${
+                  driver.isActive
+                    ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/25'
+                    : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/25'
+                }`}
+              >
+                {isTogglingActive ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Power className="w-3.5 h-3.5" />
+                )}
+                <span>{driver.isActive ? 'Deactivate' : 'Activate'}</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"

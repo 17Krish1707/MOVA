@@ -41,9 +41,10 @@ interface OverviewViewProps {
   incidentsError: string | null;
   onRetryIncidents: () => void;
   onSelectDelivery: (delivery: Delivery) => void;
-  onCreateDelivery: () => void;
-  onDispatchDelivery: (delivery?: Delivery) => void;
+  onCreateDelivery?: () => void;
+  onDispatchDelivery?: (delivery?: Delivery) => void;
   onNavigate: (tab: NavigationTab) => void;
+  readOnly?: boolean;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -68,6 +69,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onCreateDelivery,
   onDispatchDelivery,
   onNavigate,
+  readOnly = false,
 }) => {
   const recentDeliveries = useMemo(
     () =>
@@ -124,22 +126,26 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             icon={<Package className="w-4 h-4" />}
             headerRight={
               <>
-                <button
-                  type="button"
-                  onClick={() => onDispatchDelivery()}
-                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
-                >
-                  <Send className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Dispatch</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onCreateDelivery}
-                  className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors inline-flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Create Order</span>
-                </button>
+                {!readOnly && onDispatchDelivery && (
+                  <button
+                    type="button"
+                    onClick={() => onDispatchDelivery()}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Dispatch</span>
+                  </button>
+                )}
+                {!readOnly && onCreateDelivery && (
+                  <button
+                    type="button"
+                    onClick={onCreateDelivery}
+                    className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Create Order</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onNavigate('orders')}
@@ -219,7 +225,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                             <Badge type="status" value={delivery.status} size="sm" />
                           </td>
                           <td className="py-3 px-3.5 text-right whitespace-nowrap">
-                            {canDispatch ? (
+                            {!readOnly && canDispatch && onDispatchDelivery ? (
                               <button
                                 type="button"
                                 onClick={(e) => {

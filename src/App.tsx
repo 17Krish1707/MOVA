@@ -26,6 +26,7 @@ import { LoginPage } from './components/auth/LoginPage';
 import { setUnauthorizedHandler } from './api/client';
 import {
   getCurrentUser,
+  loginDemoUser,
   loginUser,
   logoutUser,
   type AuthUser,
@@ -206,6 +207,12 @@ export const App: React.FC = () => {
 
   const handleLogin = async (email: string, password: string) => {
     const user = await loginUser(email, password);
+    setAuthNotice(null);
+    setAuthUser(user);
+  };
+
+  const handleDemoLogin = async () => {
+    const user = await loginDemoUser();
     setAuthNotice(null);
     setAuthUser(user);
   };
@@ -871,8 +878,16 @@ export const App: React.FC = () => {
   }
 
   if (!authUser) {
-    return <LoginPage onLogin={handleLogin} notice={authNotice} />;
+    return (
+      <LoginPage
+        onLogin={handleLogin}
+        onDemoLogin={handleDemoLogin}
+        notice={authNotice}
+      />
+    );
   }
+
+  const isViewer = authUser.role === 'viewer';
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex font-sans antialiased">
@@ -895,6 +910,7 @@ export const App: React.FC = () => {
           activeTab={activeTab}
           onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
           incidents={incidents}
+          isDemoMode={isViewer}
         />
 
         {/* Dynamic Main Workspace Container */}
@@ -921,16 +937,25 @@ export const App: React.FC = () => {
               incidentsError={incidentsError}
               onRetryIncidents={fetchIncidents}
               onSelectDelivery={(delivery) => setSelectedDelivery(delivery)}
-              onCreateDelivery={() => {
-                setMutationError(null);
-                setIsCreateModalOpen(true);
-              }}
-              onDispatchDelivery={(delivery) => {
-                setDispatchError(null);
-                setDispatchTargetDelivery(delivery ?? null);
-                setIsDispatchModalOpen(true);
-              }}
+              onCreateDelivery={
+                !isViewer
+                  ? () => {
+                      setMutationError(null);
+                      setIsCreateModalOpen(true);
+                    }
+                  : undefined
+              }
+              onDispatchDelivery={
+                !isViewer
+                  ? (delivery) => {
+                      setDispatchError(null);
+                      setDispatchTargetDelivery(delivery ?? null);
+                      setIsDispatchModalOpen(true);
+                    }
+                  : undefined
+              }
               onNavigate={(tab) => setActiveTab(tab)}
+              readOnly={isViewer}
             />
           )}
 
@@ -941,23 +966,39 @@ export const App: React.FC = () => {
               error={error}
               onRetry={fetchDeliveries}
               onSelectDelivery={(delivery) => setSelectedDelivery(delivery)}
-              onCreateDelivery={() => {
-                setMutationError(null);
-                setIsCreateModalOpen(true);
-              }}
-              onDispatchDelivery={(delivery) => {
-                setDispatchError(null);
-                setDispatchTargetDelivery(delivery ?? null);
-                setIsDispatchModalOpen(true);
-              }}
-              onEditDelivery={(delivery) => {
-                setMutationError(null);
-                setEditingDelivery(delivery);
-              }}
-              onDeleteDelivery={(delivery) => {
-                setMutationError(null);
-                setDeletingDelivery(delivery);
-              }}
+              onCreateDelivery={
+                !isViewer
+                  ? () => {
+                      setMutationError(null);
+                      setIsCreateModalOpen(true);
+                    }
+                  : undefined
+              }
+              onDispatchDelivery={
+                !isViewer
+                  ? (delivery) => {
+                      setDispatchError(null);
+                      setDispatchTargetDelivery(delivery ?? null);
+                      setIsDispatchModalOpen(true);
+                    }
+                  : undefined
+              }
+              onEditDelivery={
+                !isViewer
+                  ? (delivery) => {
+                      setMutationError(null);
+                      setEditingDelivery(delivery);
+                    }
+                  : undefined
+              }
+              onDeleteDelivery={
+                !isViewer
+                  ? (delivery) => {
+                      setMutationError(null);
+                      setDeletingDelivery(delivery);
+                    }
+                  : undefined
+              }
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
             />
@@ -969,18 +1010,26 @@ export const App: React.FC = () => {
               isLoading={isDriversLoading}
               error={driversError}
               onRetry={fetchDrivers}
-              onAddDriver={() => {
-                setEditingDriver(null);
-                setDriverMutationError(null);
-                setIsDriverFormOpen(true);
-              }}
-              onEditDriver={(driver) => {
-                setEditingDriver(driver);
-                setDriverMutationError(null);
-                setIsDriverFormOpen(true);
-              }}
+              onAddDriver={
+                !isViewer
+                  ? () => {
+                      setEditingDriver(null);
+                      setDriverMutationError(null);
+                      setIsDriverFormOpen(true);
+                    }
+                  : undefined
+              }
+              onEditDriver={
+                !isViewer
+                  ? (driver) => {
+                      setEditingDriver(driver);
+                      setDriverMutationError(null);
+                      setIsDriverFormOpen(true);
+                    }
+                  : undefined
+              }
               onSelectDriver={(driver) => setSelectedDriver(driver)}
-              onToggleActive={handleToggleDriverActive}
+              onToggleActive={!isViewer ? handleToggleDriverActive : undefined}
               togglingDriverId={togglingDriverId}
             />
           )}
@@ -991,18 +1040,26 @@ export const App: React.FC = () => {
               isLoading={isVehiclesLoading}
               error={vehiclesError}
               onRetry={fetchVehicles}
-              onAddVehicle={() => {
-                setEditingVehicle(null);
-                setVehicleMutationError(null);
-                setIsVehicleFormOpen(true);
-              }}
-              onEditVehicle={(vehicle) => {
-                setEditingVehicle(vehicle);
-                setVehicleMutationError(null);
-                setIsVehicleFormOpen(true);
-              }}
+              onAddVehicle={
+                !isViewer
+                  ? () => {
+                      setEditingVehicle(null);
+                      setVehicleMutationError(null);
+                      setIsVehicleFormOpen(true);
+                    }
+                  : undefined
+              }
+              onEditVehicle={
+                !isViewer
+                  ? (vehicle) => {
+                      setEditingVehicle(vehicle);
+                      setVehicleMutationError(null);
+                      setIsVehicleFormOpen(true);
+                    }
+                  : undefined
+              }
               onSelectVehicle={(vehicle) => setSelectedVehicle(vehicle)}
-              onToggleActive={handleToggleVehicleActive}
+              onToggleActive={!isViewer ? handleToggleVehicleActive : undefined}
               togglingVehicleId={togglingVehicleId}
             />
           )}
@@ -1013,10 +1070,14 @@ export const App: React.FC = () => {
               isLoading={isRoutesLoading}
               error={routesError}
               onRetry={fetchRoutes}
-              onCreateRoute={() => {
-                setRouteMutationError(null);
-                setIsRouteCreateOpen(true);
-              }}
+              onCreateRoute={
+                !isViewer
+                  ? () => {
+                      setRouteMutationError(null);
+                      setIsRouteCreateOpen(true);
+                    }
+                  : undefined
+              }
               onSelectRoute={(route) => {
                 setRouteMutationError(null);
                 setSelectedRoute(route);
@@ -1030,18 +1091,28 @@ export const App: React.FC = () => {
               isLoading={isIncidentsLoading}
               error={incidentsError}
               onRetry={fetchIncidents}
-              onCreateIncident={() => {
-                setEditingIncident(null);
-                setIncidentMutationError(null);
-                setIsIncidentFormOpen(true);
-              }}
-              onEditIncident={(incident) => {
-                setEditingIncident(incident);
-                setIncidentMutationError(null);
-                setIsIncidentFormOpen(true);
-              }}
+              onCreateIncident={
+                !isViewer
+                  ? () => {
+                      setEditingIncident(null);
+                      setIncidentMutationError(null);
+                      setIsIncidentFormOpen(true);
+                    }
+                  : undefined
+              }
+              onEditIncident={
+                !isViewer
+                  ? (incident) => {
+                      setEditingIncident(incident);
+                      setIncidentMutationError(null);
+                      setIsIncidentFormOpen(true);
+                    }
+                  : undefined
+              }
               onSelectIncident={(incident) => setSelectedIncident(incident)}
-              onResolveIncident={(id) => handleResolveIncident(id)}
+              onResolveIncident={
+                !isViewer ? (id) => handleResolveIncident(id) : undefined
+              }
               resolvingIncidentId={resolvingIncidentId}
             />
           )}
@@ -1064,158 +1135,181 @@ export const App: React.FC = () => {
         delivery={selectedDelivery}
         onClose={() => setSelectedDelivery(null)}
         onEdit={(delivery) => {
+          if (isViewer) return;
           setMutationError(null);
           setEditingDelivery(delivery);
         }}
         onDelete={(delivery) => {
+          if (isViewer) return;
           setMutationError(null);
           setDeletingDelivery(delivery);
         }}
         onStatusChange={handleStatusChange}
-        onDispatch={(delivery) => {
-          setDispatchError(null);
-          setDispatchTargetDelivery(delivery);
-          setIsDispatchModalOpen(true);
-        }}
-        onUnassign={handleUnassignDelivery}
+        onDispatch={
+          !isViewer
+            ? (delivery) => {
+                setDispatchError(null);
+                setDispatchTargetDelivery(delivery);
+                setIsDispatchModalOpen(true);
+              }
+            : undefined
+        }
+        onUnassign={!isViewer ? handleUnassignDelivery : undefined}
+        readOnly={isViewer}
       />
 
-      {/* 1b. Dispatch Assignment Modal */}
-      <DispatchModal
-        isOpen={isDispatchModalOpen}
-        initialDelivery={dispatchTargetDelivery}
-        deliveries={deliveries}
-        drivers={drivers}
-        vehicles={vehicles}
-        onClose={() => {
-          setIsDispatchModalOpen(false);
-          setDispatchTargetDelivery(null);
-          setDispatchError(null);
-        }}
-        onAssign={handleAssignDelivery}
-        isSubmitting={isDispatching}
-        serverError={dispatchError}
-      />
+      {!isViewer && (
+        <>
+          {/* 1b. Dispatch Assignment Modal */}
+          <DispatchModal
+            isOpen={isDispatchModalOpen}
+            initialDelivery={dispatchTargetDelivery}
+            deliveries={deliveries}
+            drivers={drivers}
+            vehicles={vehicles}
+            onClose={() => {
+              setIsDispatchModalOpen(false);
+              setDispatchTargetDelivery(null);
+              setDispatchError(null);
+            }}
+            onAssign={handleAssignDelivery}
+            isSubmitting={isDispatching}
+            serverError={dispatchError}
+          />
 
-      {/* 2. Create Delivery Modal */}
-      <CreateDeliveryModal
-        isOpen={isCreateModalOpen}
-        onClose={() => {
-          setIsCreateModalOpen(false);
-          setMutationError(null);
-        }}
-        onSubmit={handleCreateDelivery}
-        isSubmitting={isSubmitting}
-        serverError={mutationError}
-      />
+          {/* 2. Create Delivery Modal */}
+          <CreateDeliveryModal
+            isOpen={isCreateModalOpen}
+            onClose={() => {
+              setIsCreateModalOpen(false);
+              setMutationError(null);
+            }}
+            onSubmit={handleCreateDelivery}
+            isSubmitting={isSubmitting}
+            serverError={mutationError}
+          />
 
-      {/* 3. Edit Delivery Modal */}
-      <EditDeliveryModal
-        delivery={editingDelivery}
-        isOpen={editingDelivery !== null}
-        onClose={() => {
-          setEditingDelivery(null);
-          setMutationError(null);
-        }}
-        onSubmit={handleUpdateDelivery}
-        isSubmitting={isSubmitting}
-        serverError={mutationError}
-      />
+          {/* 3. Edit Delivery Modal */}
+          <EditDeliveryModal
+            delivery={editingDelivery}
+            isOpen={editingDelivery !== null}
+            onClose={() => {
+              setEditingDelivery(null);
+              setMutationError(null);
+            }}
+            onSubmit={handleUpdateDelivery}
+            isSubmitting={isSubmitting}
+            serverError={mutationError}
+          />
 
-      {/* 4. Delete Confirmation Dialog */}
-      <DeleteConfirmationDialog
-        isOpen={deletingDelivery !== null}
-        delivery={deletingDelivery}
-        onConfirm={handleDeleteDelivery}
-        onCancel={() => {
-          setDeletingDelivery(null);
-          setMutationError(null);
-        }}
-        isDeleting={isSubmitting}
-        error={mutationError}
-      />
+          {/* 4. Delete Confirmation Dialog */}
+          <DeleteConfirmationDialog
+            isOpen={deletingDelivery !== null}
+            delivery={deletingDelivery}
+            onConfirm={handleDeleteDelivery}
+            onCancel={() => {
+              setDeletingDelivery(null);
+              setMutationError(null);
+            }}
+            isDeleting={isSubmitting}
+            error={mutationError}
+          />
+        </>
+      )}
 
       {/* 5. Driver Details Slide-over Drawer */}
       <DriverDetailsModal
         driver={selectedDriver}
         onClose={() => setSelectedDriver(null)}
         onEdit={(driver) => {
+          if (isViewer) return;
           setEditingDriver(driver);
           setDriverMutationError(null);
           setIsDriverFormOpen(true);
         }}
         onToggleActive={handleToggleDriverActive}
         isTogglingActive={selectedDriver !== null && togglingDriverId === selectedDriver.id}
+        readOnly={isViewer}
       />
 
       {/* 6. Create / Edit Driver Modal */}
-      <DriverFormModal
-        isOpen={isDriverFormOpen}
-        driver={editingDriver}
-        onClose={() => {
-          setIsDriverFormOpen(false);
-          setEditingDriver(null);
-          setDriverMutationError(null);
-        }}
-        onSubmit={handleSaveDriver}
-        isSubmitting={isDriverSubmitting}
-        serverError={driverMutationError}
-      />
+      {!isViewer && (
+        <DriverFormModal
+          isOpen={isDriverFormOpen}
+          driver={editingDriver}
+          onClose={() => {
+            setIsDriverFormOpen(false);
+            setEditingDriver(null);
+            setDriverMutationError(null);
+          }}
+          onSubmit={handleSaveDriver}
+          isSubmitting={isDriverSubmitting}
+          serverError={driverMutationError}
+        />
+      )}
 
       {/* 7. Vehicle Details Slide-over Drawer */}
       <VehicleDetailsModal
         vehicle={selectedVehicle}
         onClose={() => setSelectedVehicle(null)}
         onEdit={(vehicle) => {
+          if (isViewer) return;
           setEditingVehicle(vehicle);
           setVehicleMutationError(null);
           setIsVehicleFormOpen(true);
         }}
         onToggleActive={handleToggleVehicleActive}
         isTogglingActive={selectedVehicle !== null && togglingVehicleId === selectedVehicle.id}
+        readOnly={isViewer}
       />
 
       {/* 8. Create / Edit Vehicle Modal */}
-      <VehicleFormModal
-        isOpen={isVehicleFormOpen}
-        vehicle={editingVehicle}
-        onClose={() => {
-          setIsVehicleFormOpen(false);
-          setEditingVehicle(null);
-          setVehicleMutationError(null);
-        }}
-        onSubmit={handleSaveVehicle}
-        isSubmitting={isVehicleSubmitting}
-        serverError={vehicleMutationError}
-      />
+      {!isViewer && (
+        <VehicleFormModal
+          isOpen={isVehicleFormOpen}
+          vehicle={editingVehicle}
+          onClose={() => {
+            setIsVehicleFormOpen(false);
+            setEditingVehicle(null);
+            setVehicleMutationError(null);
+          }}
+          onSubmit={handleSaveVehicle}
+          isSubmitting={isVehicleSubmitting}
+          serverError={vehicleMutationError}
+        />
+      )}
 
       {/* 9. Incident Details Slide-over Drawer */}
       <IncidentDetailsModal
         incident={selectedIncident}
         onClose={() => setSelectedIncident(null)}
         onEdit={(incident) => {
+          if (isViewer) return;
           setEditingIncident(incident);
           setIncidentMutationError(null);
           setIsIncidentFormOpen(true);
         }}
         onResolve={handleResolveIncident}
         isResolving={selectedIncident !== null && resolvingIncidentId === selectedIncident.id}
+        readOnly={isViewer}
       />
 
       {/* 10. Create / Edit Incident Modal */}
-      <IncidentFormModal
-        isOpen={isIncidentFormOpen}
-        incident={editingIncident}
-        deliveries={deliveries}
-        onClose={() => {
-          setIsIncidentFormOpen(false);
-          setEditingIncident(null);
-          setIncidentMutationError(null);
-        }}
-        onSubmit={handleSaveIncident}
-        isSubmitting={isIncidentSubmitting}
-        serverError={incidentMutationError}
-      />
+      {!isViewer && (
+        <IncidentFormModal
+          isOpen={isIncidentFormOpen}
+          incident={editingIncident}
+          deliveries={deliveries}
+          onClose={() => {
+            setIsIncidentFormOpen(false);
+            setEditingIncident(null);
+            setIncidentMutationError(null);
+          }}
+          onSubmit={handleSaveIncident}
+          isSubmitting={isIncidentSubmitting}
+          serverError={incidentMutationError}
+        />
+      )}
 
       {/* 11. Route Details Slide-over Drawer */}
       <RouteDetailsModal
@@ -1229,23 +1323,26 @@ export const App: React.FC = () => {
         onCompleteStop={handleCompleteRouteStop}
         isMutating={isRouteSubmitting}
         mutationError={routeMutationError}
+        readOnly={isViewer}
       />
 
       {/* 12. Create Route Modal */}
-      <RouteCreateModal
-        isOpen={isRouteCreateOpen}
-        deliveries={deliveries}
-        drivers={drivers}
-        vehicles={vehicles}
-        routes={routes}
-        onClose={() => {
-          setIsRouteCreateOpen(false);
-          setRouteMutationError(null);
-        }}
-        onSubmit={handleCreateRoute}
-        isSubmitting={isRouteSubmitting}
-        serverError={routeMutationError}
-      />
+      {!isViewer && (
+        <RouteCreateModal
+          isOpen={isRouteCreateOpen}
+          deliveries={deliveries}
+          drivers={drivers}
+          vehicles={vehicles}
+          routes={routes}
+          onClose={() => {
+            setIsRouteCreateOpen(false);
+            setRouteMutationError(null);
+          }}
+          onSubmit={handleCreateRoute}
+          isSubmitting={isRouteSubmitting}
+          serverError={routeMutationError}
+        />
+      )}
 
       {/* 13. Notification Toast for Mutation Results */}
       <NotificationToast

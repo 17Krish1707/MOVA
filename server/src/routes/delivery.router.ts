@@ -9,7 +9,7 @@ import {
   unassignDelivery,
 } from '../controllers/delivery.controller';
 import { validate } from '../middleware';
-import { requireAuth, requireCsrf, requireRole } from '../middleware/auth';
+import { denyViewerMutations, requireAuth, requireCsrf, requireRole } from '../middleware/auth';
 import {
   createDeliverySchema,
   updateDeliverySchema,
@@ -19,24 +19,27 @@ import {
 
 const router = Router();
 
-router.use(requireAuth, requireCsrf, requireRole('admin', 'dispatcher'));
+router.use(requireAuth, requireCsrf, denyViewerMutations);
 
-router.get('/', getDeliveries);
+router.get('/', requireRole('admin', 'dispatcher', 'viewer'), getDeliveries);
 
 router.post(
   '/',
+  requireRole('admin', 'dispatcher'),
   validate(createDeliverySchema),
   createDelivery
 );
 
 router.get(
   '/:id',
+  requireRole('admin', 'dispatcher', 'viewer'),
   validate({ params: deliveryParamsSchema }),
   getDeliveryById
 );
 
 router.patch(
   '/:id',
+  requireRole('admin', 'dispatcher'),
   validate({ params: deliveryParamsSchema, body: updateDeliverySchema }),
   updateDelivery
 );
@@ -50,12 +53,14 @@ router.delete(
 
 router.post(
   '/:id/assign',
+  requireRole('admin', 'dispatcher'),
   validate({ params: deliveryParamsSchema, body: assignDeliverySchema }),
   assignDelivery
 );
 
 router.post(
   '/:id/unassign',
+  requireRole('admin', 'dispatcher'),
   validate({ params: deliveryParamsSchema }),
   unassignDelivery
 );

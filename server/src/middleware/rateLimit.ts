@@ -10,6 +10,7 @@ const parsePositiveInt = (raw: string | undefined, fallback: number): number => 
 const WINDOW_MS = parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000);
 const GENERAL_MAX = parsePositiveInt(process.env.RATE_LIMIT_MAX, 300);
 const LOGIN_MAX = parsePositiveInt(process.env.LOGIN_RATE_LIMIT_MAX, 10);
+const DEMO_MAX = parsePositiveInt(process.env.DEMO_RATE_LIMIT_MAX, 15);
 const WRITE_MAX = parsePositiveInt(process.env.WRITE_RATE_LIMIT_MAX, 120);
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -42,6 +43,18 @@ export const loginRateLimiter = rateLimit({
   legacyHeaders: false,
   skipSuccessfulRequests: false,
   handler: buildLimitHandler('Too many login attempts. Please wait before trying again.'),
+});
+
+/**
+ * Dedicated rate limiter for public demo session creation.
+ */
+export const demoRateLimiter = rateLimit({
+  windowMs: WINDOW_MS,
+  limit: DEMO_MAX,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skipSuccessfulRequests: false,
+  handler: buildLimitHandler('Too many demo session requests. Please wait before trying again.'),
 });
 
 /**

@@ -24,6 +24,7 @@ interface RouteDetailsModalProps {
   onCompleteStop: (routeId: string, deliveryId: string) => Promise<void>;
   isMutating: boolean;
   mutationError: string | null;
+  readOnly?: boolean;
 }
 
 const STATUS_BADGE: Record<
@@ -52,6 +53,7 @@ export const RouteDetailsModal: React.FC<RouteDetailsModalProps> = ({
   onCompleteStop,
   isMutating,
   mutationError,
+  readOnly = false,
 }) => {
   const [draftStops, setDraftStops] = useState<RouteStop[]>([]);
 
@@ -130,44 +132,46 @@ export const RouteDetailsModal: React.FC<RouteDetailsModalProps> = ({
               Close
             </button>
 
-            <div className="flex items-center gap-2">
-              {route.status === 'planned' && hasOrderChanges && (
-                <button
-                  type="button"
-                  onClick={handleSaveOrder}
-                  disabled={isMutating}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors disabled:opacity-50"
-                >
-                  {isMutating ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Save className="w-3.5 h-3.5" />
-                  )}
-                  Save Stop Order
-                </button>
-              )}
+            {!readOnly && (
+              <div className="flex items-center gap-2">
+                {route.status === 'planned' && hasOrderChanges && (
+                  <button
+                    type="button"
+                    onClick={handleSaveOrder}
+                    disabled={isMutating}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors disabled:opacity-50"
+                  >
+                    {isMutating ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5" />
+                    )}
+                    Save Stop Order
+                  </button>
+                )}
 
-              {route.status === 'planned' && (
-                <button
-                  type="button"
-                  onClick={() => onStartRoute(route.id)}
-                  disabled={isMutating || hasOrderChanges}
-                  title={
-                    hasOrderChanges
-                      ? 'Save stop order before starting route'
-                      : 'Start route execution'
-                  }
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isMutating ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Play className="w-3.5 h-3.5" />
-                  )}
-                  Start Route
-                </button>
-              )}
-            </div>
+                {route.status === 'planned' && (
+                  <button
+                    type="button"
+                    onClick={() => onStartRoute(route.id)}
+                    disabled={isMutating || hasOrderChanges}
+                    title={
+                      hasOrderChanges
+                        ? 'Save stop order before starting route'
+                        : 'Start route execution'
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isMutating ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5" />
+                    )}
+                    Start Route
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )
       }
@@ -303,7 +307,7 @@ export const RouteDetailsModal: React.FC<RouteDetailsModalProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {route.status === 'planned' && (
+                        {!readOnly && route.status === 'planned' && (
                           <>
                             <button
                               type="button"
@@ -326,7 +330,7 @@ export const RouteDetailsModal: React.FC<RouteDetailsModalProps> = ({
                           </>
                         )}
 
-                        {route.status === 'in_progress' && stop.status === 'pending' && (
+                        {!readOnly && route.status === 'in_progress' && stop.status === 'pending' && (
                           <button
                             type="button"
                             onClick={() => onCompleteStop(route.id, stop.deliveryId)}

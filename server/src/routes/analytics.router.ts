@@ -6,7 +6,7 @@ import { analyticsQuerySchema } from '../schemas';
 
 const router = Router();
 
-router.use(requireAuth, requireRole('admin', 'dispatcher'));
+router.use(requireAuth, requireRole('admin', 'dispatcher', 'viewer'));
 
 router.get('/', validate({ query: analyticsQuerySchema }), getOperationalAnalytics);
 

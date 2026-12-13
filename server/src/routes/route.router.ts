@@ -8,7 +8,7 @@ import {
   completeRouteStop,
 } from '../controllers/route.controller';
 import { validate } from '../middleware';
-import { requireAuth, requireCsrf, requireRole } from '../middleware/auth';
+import { denyViewerMutations, requireAuth, requireCsrf, requireRole } from '../middleware/auth';
 import {
   createRouteSchema,
   reorderRouteStopsSchema,
@@ -18,24 +18,36 @@ import {
 
 const router = Router();
 
-router.use(requireAuth, requireCsrf, requireRole('admin', 'dispatcher'));
+router.use(requireAuth, requireCsrf, denyViewerMutations);
 
-router.get('/', getRoutes);
+router.get('/', requireRole('admin', 'dispatcher', 'viewer'), getRoutes);
 
-router.post('/', validate(createRouteSchema), createRoute);
+router.post('/', requireRole('admin', 'dispatcher'), validate(createRouteSchema), createRoute);
 
-router.get('/:id', validate({ params: routeParamsSchema }), getRouteById);
+router.get(
+  '/:id',
+  requireRole('admin', 'dispatcher', 'viewer'),
+  validate({ params: routeParamsSchema }),
+  getRouteById
+);
 
 router.patch(
   '/:id/stops/reorder',
+  requireRole('admin', 'dispatcher'),
   validate({ params: routeParamsSchema, body: reorderRouteStopsSchema }),
   reorderRouteStops
 );
 
-router.patch('/:id/start', validate({ params: routeParamsSchema }), startRoute);
+router.patch(
+  '/:id/start',
+  requireRole('admin', 'dispatcher'),
+  validate({ params: routeParamsSchema }),
+  startRoute
+);
 
 router.patch(
   '/:id/stops/:deliveryId/complete',
+  requireRole('admin', 'dispatcher'),
   validate({ params: completeRouteStopParamsSchema }),
   completeRouteStop
 );

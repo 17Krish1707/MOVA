@@ -8,6 +8,8 @@ import { AppError } from '../utils/appError';
 export const SESSION_COOKIE_NAME = 'mova.sid';
 export const SESSION_TTL_SECONDS = 8 * 60 * 60; // 8 hours
 export const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
+export const DEMO_SESSION_TTL_SECONDS = 30 * 60; // 30 minutes
+export const DEMO_SESSION_TTL_MS = DEMO_SESSION_TTL_SECONDS * 1000;
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -165,4 +167,20 @@ export const requireRole = (...allowedRoles: UserRole[]) => {
 
     next();
   };
+};
+
+/**
+ * Centralized defense-in-depth safeguard blocking any non-safe HTTP method for viewer accounts.
+ */
+export const denyViewerMutations = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void => {
+  if (req.user?.role === 'viewer' && !SAFE_METHODS.has(req.method.toUpperCase())) {
+    return next(
+      new AppError(403, 'Forbidden. Demo viewer accounts have read-only access.')
+    );
+  }
+  next();
 };

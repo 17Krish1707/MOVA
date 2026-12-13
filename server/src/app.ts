@@ -12,7 +12,7 @@ import routeRouter from './routes/route.router';
 import analyticsRouter from './routes/analytics.router';
 import { notFoundHandler, errorHandler } from './middleware';
 import { createSessionMiddleware } from './middleware/auth';
-import { apiRateLimiter, loginRateLimiter, writeRateLimiter } from './middleware/rateLimit';
+import { apiRateLimiter, demoRateLimiter, loginRateLimiter, writeRateLimiter } from './middleware/rateLimit';
 import { AppError } from './utils/appError';
 
 const DEFAULT_DEV_ORIGINS = [
@@ -126,6 +126,7 @@ app.use(createSessionMiddleware());
 // 4. Primary API Routes
 app.use('/api', healthRouter);
 app.use('/api/auth/login', loginRateLimiter);
+app.use('/api/auth/demo', demoRateLimiter);
 app.use('/api/auth', authRouter);
 app.use('/api/users', writeRateLimiter, userRouter);
 app.use('/api/deliveries', writeRateLimiter, deliveryRouter);

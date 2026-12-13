@@ -7,7 +7,7 @@ import {
   resolveIncident,
 } from '../controllers/incident.controller';
 import { validate } from '../middleware';
-import { requireAuth, requireCsrf, requireRole } from '../middleware/auth';
+import { denyViewerMutations, requireAuth, requireCsrf, requireRole } from '../middleware/auth';
 import {
   createIncidentSchema,
   updateIncidentSchema,
@@ -17,26 +17,29 @@ import {
 
 const router = Router();
 
-router.use(requireAuth, requireCsrf, requireRole('admin', 'dispatcher'));
+router.use(requireAuth, requireCsrf, denyViewerMutations);
 
-router.get('/', getIncidents);
+router.get('/', requireRole('admin', 'dispatcher', 'viewer'), getIncidents);
 
-router.post('/', validate(createIncidentSchema), createIncident);
+router.post('/', requireRole('admin', 'dispatcher'), validate(createIncidentSchema), createIncident);
 
 router.get(
   '/:id',
+  requireRole('admin', 'dispatcher', 'viewer'),
   validate({ params: incidentParamsSchema }),
   getIncidentById
 );
 
 router.patch(
   '/:id',
+  requireRole('admin', 'dispatcher'),
   validate({ params: incidentParamsSchema, body: updateIncidentSchema }),
   updateIncident
 );
 
 router.patch(
   '/:id/resolve',
+  requireRole('admin', 'dispatcher'),
   validate({ params: incidentParamsSchema, body: resolveIncidentSchema }),
   resolveIncident
 );

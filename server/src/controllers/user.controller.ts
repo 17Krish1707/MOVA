@@ -64,6 +64,20 @@ export const updateUser = catchAsync(
       return next(new AppError(400, 'Administrators cannot deactivate their own active account.'));
     }
 
+    const targetUser = await User.findById(id);
+    if (!targetUser) {
+      return next(new AppError(404, `User with ID '${id}' not found`));
+    }
+
+    const demoEmail = (process.env.DEMO_USER_EMAIL || 'demo-viewer@mova.demo').trim().toLowerCase();
+    if (
+      targetUser.normalizedEmail === demoEmail &&
+      req.body.role !== undefined &&
+      req.body.role !== 'viewer'
+    ) {
+      return next(new AppError(400, 'The demo viewer account role cannot be elevated.'));
+    }
+
     const updatePayload: Record<string, unknown> = {};
     if (req.body.role !== undefined) {
       updatePayload.role = req.body.role;

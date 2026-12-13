@@ -17,6 +17,7 @@ interface IncidentDetailsModalProps {
   onEdit: (incident: Incident) => void;
   onResolve: (id: string, resolutionNotes?: string) => Promise<void>;
   isResolving: boolean;
+  readOnly?: boolean;
 }
 
 const SEVERITY_BADGE: Record<
@@ -43,6 +44,7 @@ export const IncidentDetailsModal: React.FC<IncidentDetailsModalProps> = ({
   onEdit,
   onResolve,
   isResolving,
+  readOnly = false,
 }) => {
   const notesId = useId();
   const [resolutionNotes, setResolutionNotes] = useState('');
@@ -104,7 +106,7 @@ export const IncidentDetailsModal: React.FC<IncidentDetailsModalProps> = ({
               Close
             </button>
 
-            {!incident.resolved && (
+            {!readOnly && !incident.resolved && (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -181,7 +183,7 @@ export const IncidentDetailsModal: React.FC<IncidentDetailsModalProps> = ({
             </div>
           </div>
 
-          {!incident.resolved ? (
+          {!readOnly && !incident.resolved ? (
             <div>
               <label
                 htmlFor={notesId}

@@ -7,7 +7,7 @@ import {
   deactivateVehicle,
 } from '../controllers/vehicle.controller';
 import { validate } from '../middleware';
-import { requireAuth, requireCsrf, requireRole } from '../middleware/auth';
+import { denyViewerMutations, requireAuth, requireCsrf, requireRole } from '../middleware/auth';
 import {
   createVehicleSchema,
   updateVehicleSchema,
@@ -16,9 +16,9 @@ import {
 
 const router = Router();
 
-router.use(requireAuth, requireCsrf);
+router.use(requireAuth, requireCsrf, denyViewerMutations);
 
-router.get('/', requireRole('admin', 'dispatcher'), getVehicles);
+router.get('/', requireRole('admin', 'dispatcher', 'viewer'), getVehicles);
 
 router.post(
   '/',
@@ -29,7 +29,7 @@ router.post(
 
 router.get(
   '/:id',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'viewer'),
   validate({ params: vehicleParamsSchema }),
   getVehicleById
 );

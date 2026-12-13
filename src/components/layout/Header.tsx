@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, Menu, Clock, AlertCircle } from 'lucide-react';
+import { Bell, Menu, Clock, AlertCircle, Eye } from 'lucide-react';
 import type { Incident, NavigationTab } from '../../types/dashboard';
 
 interface HeaderProps {
   activeTab: NavigationTab;
   onToggleSidebar: () => void;
   incidents: Incident[];
+  isDemoMode?: boolean;
 }
 
 const TAB_META: Record<NavigationTab, { title: string; subtitle: string }> = {
@@ -43,6 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onToggleSidebar,
   incidents,
+  isDemoMode = false,
 }) => {
   const [time, setTime] = useState<string>('');
   const [showNotifications, setShowNotifications] = useState<boolean>(false);
@@ -95,8 +97,18 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Right: Local Clock + Open Incident Alerts */}
+      {/* Right: Read-Only Demo Badge + Local Clock + Open Incident Alerts */}
       <div className="flex items-center gap-3 shrink-0">
+        {isDemoMode && (
+          <div
+            role="status"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-sky-500/30 bg-sky-500/10 text-sky-300 text-xs font-semibold"
+          >
+            <Eye className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span>Read-Only Demo</span>
+          </div>
+        )}
+
         <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800 text-slate-300 text-xs font-mono tabular-nums">
           <Clock className="w-3.5 h-3.5 text-sky-400" />
           <span>{time || '--:--:--'}</span>

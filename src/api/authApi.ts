@@ -1,6 +1,6 @@
 import { apiClient, setCsrfToken } from './client';
 
-export type UserRole = 'admin' | 'dispatcher';
+export type UserRole = 'admin' | 'dispatcher' | 'viewer';
 
 export interface AuthUser {
   id: string;
@@ -29,6 +29,12 @@ export async function loginUser(email: string, password: string): Promise<AuthUs
     email,
     password,
   });
+  setCsrfToken(res.csrfToken ?? null);
+  return res.user;
+}
+
+export async function loginDemoUser(): Promise<AuthUser> {
+  const res = await apiClient.post<AuthSessionResponse>('/api/auth/demo');
   setCsrfToken(res.csrfToken ?? null);
   return res.user;
 }

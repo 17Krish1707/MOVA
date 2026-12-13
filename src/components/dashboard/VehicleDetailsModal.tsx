@@ -20,6 +20,7 @@ interface VehicleDetailsModalProps {
   onEdit: (vehicle: Vehicle) => void;
   onToggleActive: (vehicle: Vehicle) => Promise<void>;
   isTogglingActive: boolean;
+  readOnly?: boolean;
 }
 
 export const VehicleDetailsModal: React.FC<VehicleDetailsModalProps> = ({
@@ -28,6 +29,7 @@ export const VehicleDetailsModal: React.FC<VehicleDetailsModalProps> = ({
   onEdit,
   onToggleActive,
   isTogglingActive,
+  readOnly = false,
 }) => {
   if (!vehicle) return null;
 
@@ -72,32 +74,36 @@ export const VehicleDetailsModal: React.FC<VehicleDetailsModalProps> = ({
       }
       footer={
         <>
-          <button
-            type="button"
-            onClick={() => onEdit(vehicle)}
-            className="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
-          >
-            <Edit3 className="w-3.5 h-3.5 text-sky-400" />
-            <span>Edit Vehicle</span>
-          </button>
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                onClick={() => onEdit(vehicle)}
+                className="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
+              >
+                <Edit3 className="w-3.5 h-3.5 text-sky-400" />
+                <span>Edit Vehicle</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => onToggleActive(vehicle)}
-            disabled={isTogglingActive}
-            className={`py-2 px-3.5 rounded-lg font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 border disabled:opacity-60 ${
-              vehicle.isActive
-                ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/25'
-                : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/25'
-            }`}
-          >
-            {isTogglingActive ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Power className="w-3.5 h-3.5" />
-            )}
-            <span>{vehicle.isActive ? 'Deactivate' : 'Activate'}</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => onToggleActive(vehicle)}
+                disabled={isTogglingActive}
+                className={`py-2 px-3.5 rounded-lg font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 border disabled:opacity-60 ${
+                  vehicle.isActive
+                    ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/25'
+                    : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/25'
+                }`}
+              >
+                {isTogglingActive ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Power className="w-3.5 h-3.5" />
+                )}
+                <span>{vehicle.isActive ? 'Deactivate' : 'Activate'}</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"

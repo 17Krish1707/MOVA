@@ -3,10 +3,14 @@ import bcrypt from 'bcryptjs';
 import { User } from '../models/user.model';
 import { AppError, catchAsync } from '../utils';
 import {
+  DEMO_SESSION_TTL_MS,
   SESSION_COOKIE_NAME,
   ensureCsrfToken,
   getClearCookieOptions,
 } from '../middleware/auth';
+
+const getDemoUserEmail = (): string =>
+  (process.env.DEMO_USER_EMAIL || 'demo-viewer@mova.demo').trim().toLowerCase();
 
 const formatSafeUser = (user: {
   _id: unknown;
@@ -46,7 +50,7 @@ export const login = catchAsync(
 
     const user = await User.findOne({ normalizedEmail }).select('+passwordHash');
 
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || user.role === 'viewer') {
       return next(new AppError(401, 'Invalid email or password.'));
     }
 
@@ -71,6 +75,44 @@ export const login = catchAsync(
 
         res.status(200).json({
           user: formatSafeUser(user),
+          csrfToken,
+        });
+      });
+    });
+  }
+);
+
+/**
+ * @desc    Create a short-lived (30m) read-only demo session using the seeded viewer account
+ * @route   POST /api/auth/demo
+ * @access  Public (CSRF-protected & rate-limited)
+ */
+export const demoLogin = catchAsync(
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const demoEmail = getDemoUserEmail();
+    const demoUser = await User.findOne({ normalizedEmail: demoEmail });
+
+    if (!demoUser || !demoUser.isActive || demoUser.role !== 'viewer') {
+      return next(new AppError(503, 'Interactive demo mode is currently unavailable.'));
+    }
+
+    req.session.regenerate((regenErr) => {
+      if (regenErr) {
+        return next(new AppError(500, 'Could not establish a secure demo session.'));
+      }
+
+      req.session.userId = String(demoUser._id);
+      req.session.userRole = demoUser.role;
+      req.session.cookie.maxAge = DEMO_SESSION_TTL_MS;
+      const csrfToken = ensureCsrfToken(req);
+
+      req.session.save((saveErr) => {
+        if (saveErr) {
+          return next(new AppError(500, 'Could not persist demo session.'));
+        }
+
+        res.status(200).json({
+          user: formatSafeUser(demoUser),
           csrfToken,
         });
       });
