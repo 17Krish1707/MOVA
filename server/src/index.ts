@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import app from './app';
+import mongoose from 'mongoose';
 import { connectDB } from './config/db';
 import { ensureSafeUniqueTrackingCodeIndex } from './config/dbSafety';
 import { seedInitialDeliveriesIfEmpty } from './controllers/delivery.controller';
@@ -30,8 +31,10 @@ const startServer = async () => {
       await Route.createIndexes();
       await User.createIndexes();
 
-      // 3. Seed initial deliveries if database collection is empty
-      await seedInitialDeliveriesIfEmpty();
+      // 3. Seed generic initial deliveries only when not connected to the isolated mova_demo database
+      if (mongoose.connection.name !== 'mova_demo') {
+        await seedInitialDeliveriesIfEmpty();
+      }
     } else {
       if (isProduction) {
         console.error('[MOVA Server] ❌ FATAL: In-memory fallback is strictly disabled in production.');

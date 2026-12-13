@@ -12,7 +12,8 @@
     "start": "node dist/index.js",
     "audit:duplicates": "tsx src/scripts/auditDuplicates.ts",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
-    "seed:demo": "tsx src/scripts/seedDemo.ts"
+    "seed:demo": "tsx src/scripts/seedDemo.ts",
+    "seed:demo-data": "tsx src/scripts/seedDemoData.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
