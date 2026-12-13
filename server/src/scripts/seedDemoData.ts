@@ -41,15 +41,20 @@ const todayInIST = (minutesSinceMidnightIST: number): Date => {
   return new Date(startOfTodayISTinUTC + minutesSinceMidnightIST * MINUTE_MS);
 };
 
-const ensureDemoViewerAccount = async (): Promise<string> => {
+const ensureDemoAccount = async (): Promise<string> => {
   const email = (process.env.DEMO_USER_EMAIL || 'demo-viewer@mova.demo').trim();
   const normalizedEmail = email.toLowerCase();
 
   const existing = await User.findOne({ normalizedEmail });
   if (existing) {
-    if (existing.role !== 'viewer' || !existing.isActive) {
+    if (existing.role === 'viewer' && existing.isActive) {
+      existing.role = 'demo';
+      await existing.save();
+      return 'migrated_viewer_to_demo';
+    }
+    if (existing.role !== 'demo' || !existing.isActive) {
       throw new Error(
-        `Existing account '${normalizedEmail}' is not an active viewer (role=${existing.role}, isActive=${existing.isActive}). Aborting without modifying it.`
+        `Existing account '${normalizedEmail}' is not an active demo account (role=${existing.role}, isActive=${existing.isActive}). Aborting without modifying it.`
       );
     }
     return 'verified_existing';
@@ -61,7 +66,7 @@ const ensureDemoViewerAccount = async (): Promise<string> => {
     email,
     normalizedEmail,
     passwordHash,
-    role: 'viewer',
+    role: 'demo',
     isActive: true,
   });
   return 'created';
@@ -96,8 +101,20 @@ const seedDemoData = async () => {
       Incident.createIndexes(),
     ]);
 
-    // 2. Ensure demo viewer account safely
-    const demoAccountStatus = await ensureDemoViewerAccount();
+    const isReset = process.argv.includes('--reset');
+    if (isReset) {
+      await Promise.all([
+        Delivery.collection.deleteMany({}),
+        Driver.collection.deleteMany({}),
+        Vehicle.collection.deleteMany({}),
+        Route.collection.deleteMany({}),
+        Incident.collection.deleteMany({}),
+      ]);
+      console.log('[MOVA Demo Seeder] Cleared operational collections in mova_demo for clean reset.');
+    }
+
+    // 2. Ensure demo account safely
+    const demoAccountStatus = await ensureDemoAccount();
 
     const now = new Date();
     const today0900 = todayInIST(9 * 60);

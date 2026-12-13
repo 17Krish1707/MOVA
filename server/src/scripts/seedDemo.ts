@@ -25,13 +25,19 @@ const seedDemoViewer = async () => {
     const existing = await User.findOne({ normalizedEmail });
 
     if (existing) {
-      if (existing.role !== 'viewer' || !existing.isActive) {
-        existing.role = 'viewer';
+      if (existing.role !== 'demo' && existing.role !== 'viewer') {
+        console.error(
+          `[MOVA Bootstrap] Existing account '${normalizedEmail}' has unexpected role '${existing.role}'. Aborting.`
+        );
+        process.exit(1);
+      }
+      if (existing.role !== 'demo' || !existing.isActive) {
+        existing.role = 'demo';
         existing.isActive = true;
         await existing.save();
-        console.log(`[MOVA Bootstrap] Existing demo viewer '${normalizedEmail}' restored to active viewer.`);
+        console.log(`[MOVA Bootstrap] Existing demo account '${normalizedEmail}' updated to active 'demo' role.`);
       } else {
-        console.log(`[MOVA Bootstrap] Demo viewer '${normalizedEmail}' already exists. No changes made.`);
+        console.log(`[MOVA Bootstrap] Demo account '${normalizedEmail}' already exists. No changes made.`);
       }
       return;
     }
@@ -43,11 +49,11 @@ const seedDemoViewer = async () => {
       email,
       normalizedEmail,
       passwordHash,
-      role: 'viewer',
+      role: 'demo',
       isActive: true,
     });
 
-    console.log(`[MOVA Bootstrap] Demo viewer account provisioned for '${normalizedEmail}'.`);
+    console.log(`[MOVA Bootstrap] Interactive demo account provisioned for '${normalizedEmail}'.`);
   } finally {
     await mongoose.disconnect();
   }

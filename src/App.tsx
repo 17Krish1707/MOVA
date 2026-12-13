@@ -910,7 +910,8 @@ export const App: React.FC = () => {
           activeTab={activeTab}
           onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
           incidents={incidents}
-          isDemoMode={isViewer}
+          isDemoMode={authUser.role === 'demo' || authUser.role === 'viewer'}
+          demoLabel={authUser.role === 'demo' ? 'Interactive Demo' : 'Read-Only Demo'}
         />
 
         {/* Dynamic Main Workspace Container */}

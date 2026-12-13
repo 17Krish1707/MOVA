@@ -18,32 +18,32 @@ const router = Router();
 
 router.use(requireAuth, requireCsrf, denyViewerMutations);
 
-router.get('/', requireRole('admin', 'dispatcher', 'viewer'), getVehicles);
+router.get('/', requireRole('admin', 'dispatcher', 'demo', 'viewer'), getVehicles);
 
 router.post(
   '/',
-  requireRole('admin'),
+  requireRole('admin', 'demo'),
   validate(createVehicleSchema),
   createVehicle
 );
 
 router.get(
   '/:id',
-  requireRole('admin', 'dispatcher', 'viewer'),
+  requireRole('admin', 'dispatcher', 'demo', 'viewer'),
   validate({ params: vehicleParamsSchema }),
   getVehicleById
 );
 
 router.patch(
   '/:id',
-  requireRole('admin'),
+  requireRole('admin', 'demo'),
   validate({ params: vehicleParamsSchema, body: updateVehicleSchema }),
   updateVehicle
 );
 
 router.patch(
   '/:id/deactivate',
-  requireRole('admin'),
+  requireRole('admin', 'demo'),
   validate({ params: vehicleParamsSchema }),
   deactivateVehicle
 );

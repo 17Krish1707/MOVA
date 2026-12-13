@@ -1,6 +1,6 @@
 import { apiClient, setCsrfToken } from './client';
 
-export type UserRole = 'admin' | 'dispatcher' | 'viewer';
+export type UserRole = 'admin' | 'dispatcher' | 'demo' | 'viewer';
 
 export interface AuthUser {
   id: string;

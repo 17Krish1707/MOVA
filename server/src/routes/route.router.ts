@@ -20,34 +20,34 @@ const router = Router();
 
 router.use(requireAuth, requireCsrf, denyViewerMutations);
 
-router.get('/', requireRole('admin', 'dispatcher', 'viewer'), getRoutes);
+router.get('/', requireRole('admin', 'dispatcher', 'demo', 'viewer'), getRoutes);
 
-router.post('/', requireRole('admin', 'dispatcher'), validate(createRouteSchema), createRoute);
+router.post('/', requireRole('admin', 'dispatcher', 'demo'), validate(createRouteSchema), createRoute);
 
 router.get(
   '/:id',
-  requireRole('admin', 'dispatcher', 'viewer'),
+  requireRole('admin', 'dispatcher', 'demo', 'viewer'),
   validate({ params: routeParamsSchema }),
   getRouteById
 );
 
 router.patch(
   '/:id/stops/reorder',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'demo'),
   validate({ params: routeParamsSchema, body: reorderRouteStopsSchema }),
   reorderRouteStops
 );
 
 router.patch(
   '/:id/start',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'demo'),
   validate({ params: routeParamsSchema }),
   startRoute
 );
 
 router.patch(
   '/:id/stops/:deliveryId/complete',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'demo'),
   validate({ params: completeRouteStopParamsSchema }),
   completeRouteStop
 );

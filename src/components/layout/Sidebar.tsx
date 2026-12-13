@@ -155,15 +155,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="px-2.5 py-2 rounded-lg bg-slate-950/70 border border-slate-800">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-slate-200 truncate" title={user.email}>
-                {user.role === 'viewer' ? 'Interactive Demo' : user.email}
+                {user.role === 'demo' || user.role === 'viewer' ? 'Interactive Demo' : user.email}
               </span>
               <span
                 className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider shrink-0 ${
                   user.role === 'admin'
                     ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
-                    : user.role === 'viewer'
-                      ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                      : 'bg-slate-800 text-slate-300 border border-slate-700'
+                    : user.role === 'demo'
+                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                      : user.role === 'viewer'
+                        ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                        : 'bg-slate-800 text-slate-300 border border-slate-700'
                 }`}
               >
                 <ShieldCheck className="w-2.5 h-2.5" />
@@ -178,7 +180,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-300 border border-slate-800 bg-slate-950/50 hover:bg-slate-800 hover:text-slate-100 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
-            {user.role === 'viewer' ? 'Exit Demo' : 'Sign Out'}
+            {user.role === 'demo' || user.role === 'viewer' ? 'Exit Demo' : 'Sign Out'}
           </button>
         </div>
       </aside>

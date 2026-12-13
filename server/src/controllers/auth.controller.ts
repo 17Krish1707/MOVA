@@ -50,7 +50,7 @@ export const login = catchAsync(
 
     const user = await User.findOne({ normalizedEmail }).select('+passwordHash');
 
-    if (!user || !user.isActive || user.role === 'viewer') {
+    if (!user || !user.isActive || user.role === 'viewer' || user.role === 'demo') {
       return next(new AppError(401, 'Invalid email or password.'));
     }
 
@@ -83,7 +83,7 @@ export const login = catchAsync(
 );
 
 /**
- * @desc    Create a short-lived (30m) read-only demo session using the seeded viewer account
+ * @desc    Create a short-lived (30m) interactive demo session using the seeded demo account
  * @route   POST /api/auth/demo
  * @access  Public (CSRF-protected & rate-limited)
  */
@@ -92,7 +92,7 @@ export const demoLogin = catchAsync(
     const demoEmail = getDemoUserEmail();
     const demoUser = await User.findOne({ normalizedEmail: demoEmail });
 
-    if (!demoUser || !demoUser.isActive || demoUser.role !== 'viewer') {
+    if (!demoUser || !demoUser.isActive || demoUser.role !== 'demo') {
       return next(new AppError(503, 'Interactive demo mode is currently unavailable.'));
     }
 

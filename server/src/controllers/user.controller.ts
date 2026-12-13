@@ -73,9 +73,9 @@ export const updateUser = catchAsync(
     if (
       targetUser.normalizedEmail === demoEmail &&
       req.body.role !== undefined &&
-      req.body.role !== 'viewer'
+      req.body.role !== 'demo'
     ) {
-      return next(new AppError(400, 'The demo viewer account role cannot be elevated.'));
+      return next(new AppError(400, 'The demo account role cannot be elevated.'));
     }
 
     const updatePayload: Record<string, unknown> = {};

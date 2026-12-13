@@ -18,32 +18,32 @@ const router = Router();
 
 router.use(requireAuth, requireCsrf, denyViewerMutations);
 
-router.get('/', requireRole('admin', 'dispatcher', 'viewer'), getDrivers);
+router.get('/', requireRole('admin', 'dispatcher', 'demo', 'viewer'), getDrivers);
 
 router.post(
   '/',
-  requireRole('admin'),
+  requireRole('admin', 'demo'),
   validate(createDriverSchema),
   createDriver
 );
 
 router.get(
   '/:id',
-  requireRole('admin', 'dispatcher', 'viewer'),
+  requireRole('admin', 'dispatcher', 'demo', 'viewer'),
   validate({ params: driverParamsSchema }),
   getDriverById
 );
 
 router.patch(
   '/:id',
-  requireRole('admin'),
+  requireRole('admin', 'demo'),
   validate({ params: driverParamsSchema, body: updateDriverSchema }),
   updateDriver
 );
 
 router.patch(
   '/:id/deactivate',
-  requireRole('admin'),
+  requireRole('admin', 'demo'),
   validate({ params: driverParamsSchema }),
   deactivateDriver
 );

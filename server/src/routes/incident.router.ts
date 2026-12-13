@@ -19,27 +19,27 @@ const router = Router();
 
 router.use(requireAuth, requireCsrf, denyViewerMutations);
 
-router.get('/', requireRole('admin', 'dispatcher', 'viewer'), getIncidents);
+router.get('/', requireRole('admin', 'dispatcher', 'demo', 'viewer'), getIncidents);
 
-router.post('/', requireRole('admin', 'dispatcher'), validate(createIncidentSchema), createIncident);
+router.post('/', requireRole('admin', 'dispatcher', 'demo'), validate(createIncidentSchema), createIncident);
 
 router.get(
   '/:id',
-  requireRole('admin', 'dispatcher', 'viewer'),
+  requireRole('admin', 'dispatcher', 'demo', 'viewer'),
   validate({ params: incidentParamsSchema }),
   getIncidentById
 );
 
 router.patch(
   '/:id',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'demo'),
   validate({ params: incidentParamsSchema, body: updateIncidentSchema }),
   updateIncident
 );
 
 router.patch(
   '/:id/resolve',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'demo'),
   validate({ params: incidentParamsSchema, body: resolveIncidentSchema }),
   resolveIncident
 );

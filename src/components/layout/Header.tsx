@@ -7,6 +7,7 @@ interface HeaderProps {
   onToggleSidebar: () => void;
   incidents: Incident[];
   isDemoMode?: boolean;
+  demoLabel?: string;
 }
 
 const TAB_META: Record<NavigationTab, { title: string; subtitle: string }> = {
@@ -45,6 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSidebar,
   incidents,
   isDemoMode = false,
+  demoLabel = 'Interactive Demo',
 }) => {
   const [time, setTime] = useState<string>('');
   const [showNotifications, setShowNotifications] = useState<boolean>(false);
@@ -105,7 +107,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-sky-500/30 bg-sky-500/10 text-sky-300 text-xs font-semibold"
           >
             <Eye className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-            <span>Read-Only Demo</span>
+            <span>{demoLabel}</span>
           </div>
         )}
 

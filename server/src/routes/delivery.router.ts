@@ -21,46 +21,46 @@ const router = Router();
 
 router.use(requireAuth, requireCsrf, denyViewerMutations);
 
-router.get('/', requireRole('admin', 'dispatcher', 'viewer'), getDeliveries);
+router.get('/', requireRole('admin', 'dispatcher', 'demo', 'viewer'), getDeliveries);
 
 router.post(
   '/',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'demo'),
   validate(createDeliverySchema),
   createDelivery
 );
 
 router.get(
   '/:id',
-  requireRole('admin', 'dispatcher', 'viewer'),
+  requireRole('admin', 'dispatcher', 'demo', 'viewer'),
   validate({ params: deliveryParamsSchema }),
   getDeliveryById
 );
 
 router.patch(
   '/:id',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'demo'),
   validate({ params: deliveryParamsSchema, body: updateDeliverySchema }),
   updateDelivery
 );
 
 router.delete(
   '/:id',
-  requireRole('admin'),
+  requireRole('admin', 'demo'),
   validate({ params: deliveryParamsSchema }),
   deleteDelivery
 );
 
 router.post(
   '/:id/assign',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'demo'),
   validate({ params: deliveryParamsSchema, body: assignDeliverySchema }),
   assignDelivery
 );
 
 router.post(
   '/:id/unassign',
-  requireRole('admin', 'dispatcher'),
+  requireRole('admin', 'dispatcher', 'demo'),
   validate({ params: deliveryParamsSchema }),
   unassignDelivery
 );

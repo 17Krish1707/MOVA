@@ -230,7 +230,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 Access MOVA Console
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Explore the live platform in read-only mode or sign in with your account.
+                Explore the live platform in interactive demo mode or sign in with your account.
               </p>
             </div>
 
@@ -261,7 +261,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   Recruiter & Reviewer Access
                 </span>
                 <span className="rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">
-                  Read-Only
+                  Interactive
                 </span>
               </div>
               <button
@@ -283,7 +283,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 )}
               </button>
               <p className="text-[11px] text-slate-400 text-center">
-                No account required · Read-only access
+                No account required · Full interactive workflows
               </p>
             </div>
 

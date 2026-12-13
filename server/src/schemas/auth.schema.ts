@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-export const userRoleEnum = z.enum(['admin', 'dispatcher', 'viewer'], {
-  message: "Role must be 'admin', 'dispatcher', or 'viewer'",
+export const userRoleEnum = z.enum(['admin', 'dispatcher', 'demo', 'viewer'], {
+  message: "Role must be 'admin', 'dispatcher', 'demo', or 'viewer'",
 });
 
 export const passwordStrengthSchema = z

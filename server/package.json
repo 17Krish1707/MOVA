@@ -13,7 +13,8 @@
     "audit:duplicates": "tsx src/scripts/auditDuplicates.ts",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "seed:demo": "tsx src/scripts/seedDemo.ts",
-    "seed:demo-data": "tsx src/scripts/seedDemoData.ts"
+    "seed:demo-data": "tsx src/scripts/seedDemoData.ts",
+    "reset:demo-data": "tsx src/scripts/seedDemoData.ts --reset"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
