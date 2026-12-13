@@ -104,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
         {isDemoMode && (
           <div
             role="status"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-sky-500/30 bg-sky-500/10 text-sky-300 text-xs font-semibold"
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-700 bg-slate-950/80 text-slate-300 text-[11px] font-medium"
           >
             <Eye className="w-3.5 h-3.5 text-sky-400 shrink-0" />
             <span>{demoLabel}</span>

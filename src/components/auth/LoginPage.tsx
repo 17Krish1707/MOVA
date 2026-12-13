@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
+  ArrowLeft,
   ShieldCheck,
   Route as RouteIcon,
   Truck,
@@ -15,13 +16,13 @@ import { MovaLogo } from '../common/MovaLogo';
 
 interface LoginPageProps {
   onLogin: (email: string, password: string) => Promise<void>;
-  onDemoLogin: () => Promise<void>;
+  onBackHome?: () => void;
   notice?: string | null;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   onLogin,
-  onDemoLogin,
+  onBackHome,
   notice,
 }) => {
   const emailId = useId();
@@ -31,26 +32,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDemoLoading, setIsDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const isBusy = isSubmitting || isDemoLoading;
-
-  const handleDemoClick = async () => {
-    setError(null);
-    try {
-      setIsDemoLoading(true);
-      await onDemoLogin();
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Interactive demo mode is currently unavailable.';
-      setError(message);
-    } finally {
-      setIsDemoLoading(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,13 +207,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-6 sm:p-8 space-y-6">
-            <div>
-              <h2 className="text-xl font-bold tracking-tight text-slate-100">
-                Access MOVA Console
-              </h2>
-              <p className="text-xs text-slate-400 mt-1">
-                Explore the live platform in interactive demo mode or sign in with your account.
-              </p>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold tracking-tight text-slate-100">
+                  Staff Sign In
+                </h2>
+                <p className="text-xs text-slate-400 mt-1">
+                  Sign in with your administrator or dispatcher credentials.
+                </p>
+              </div>
+              {onBackHome && (
+                <button
+                  type="button"
+                  onClick={onBackHome}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-sky-400 transition-colors shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Home
+                </button>
+              )}
             </div>
 
             {notice && !error && (
@@ -254,47 +248,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </div>
             )}
 
-            {/* One-Click Read-Only Recruiter Demo CTA */}
-            <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-100">
-                  Recruiter & Reviewer Access
-                </span>
-                <span className="rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-sky-300">
-                  Interactive
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={handleDemoClick}
-                disabled={isBusy}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isDemoLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Starting Demo Session...
-                  </>
-                ) : (
-                  <>
-                    Explore Interactive Demo
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-              <p className="text-[11px] text-slate-400 text-center">
-                No account required · Full interactive workflows
-              </p>
-            </div>
-
-            <div className="relative flex items-center">
-              <div className="flex-grow border-t border-slate-800" />
-              <span className="mx-3 shrink-0 text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                Or sign in with credentials
-              </span>
-              <div className="flex-grow border-t border-slate-800" />
-            </div>
-
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               <div>
                 <label
@@ -312,7 +265,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    disabled={isBusy}
+                    disabled={isSubmitting}
                     placeholder="name@company.com"
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 pl-9 pr-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30 transition-colors disabled:opacity-60"
                   />
@@ -335,14 +288,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    disabled={isBusy}
+                    disabled={isSubmitting}
                     placeholder="Enter your password"
                     className="w-full rounded-lg border border-slate-700 bg-slate-950 pl-9 pr-10 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30 transition-colors disabled:opacity-60"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    disabled={isBusy}
+                    disabled={isSubmitting}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                   >
@@ -357,8 +310,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
               <button
                 type="submit"
-                disabled={isBusy}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={isSubmitting}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? (
                   <>
@@ -367,7 +320,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </>
                 ) : (
                   <>
-                    Admin / Staff Sign In
+                    Sign In to Console
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}

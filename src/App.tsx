@@ -22,6 +22,7 @@ import { RouteCreateModal } from './components/dashboard/RouteCreateModal';
 import { RouteDetailsModal } from './components/dashboard/RouteDetailsModal';
 import { AnalyticsView } from './components/dashboard/AnalyticsView';
 import { NotificationToast, type ToastMessage } from './components/common/NotificationToast';
+import { LandingPage } from './components/landing/LandingPage';
 import { LoginPage } from './components/auth/LoginPage';
 import { setUnauthorizedHandler } from './api/client';
 import {
@@ -79,10 +80,43 @@ import type {
   DashboardStats 
 } from './types/dashboard';
 
+type AppRoute = '/' | '/workspace' | '/staff';
+
+const normalizeRoute = (pathname: string): AppRoute => {
+  if (pathname === '/workspace' || pathname.startsWith('/workspace/')) {
+    return '/workspace';
+  }
+  if (pathname === '/staff' || pathname.startsWith('/staff/')) {
+    return '/staff';
+  }
+  return '/';
+};
+
 export const App: React.FC = () => {
+  const [currentRoute, setCurrentRoute] = useState<AppRoute>(() =>
+    normalizeRoute(window.location.pathname)
+  );
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [isEnteringWorkspace, setIsEnteringWorkspace] = useState(false);
+  const [demoEntryError, setDemoEntryError] = useState<string | null>(null);
+
+  const navigateTo = (route: AppRoute) => {
+    if (window.location.pathname !== route) {
+      window.history.pushState({}, '', route);
+    }
+    setCurrentRoute(route);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentRoute(normalizeRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Navigation & UI state
   const [activeTab, setActiveTab] = useState<NavigationTab>('overview');
@@ -200,7 +234,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setAuthUser(null);
-      setAuthNotice('Your session has expired. Please sign in again.');
+      setAuthNotice('Your session has expired. Please enter the workspace or sign in again.');
+      if (normalizeRoute(window.location.pathname) === '/workspace') {
+        window.history.replaceState({}, '', '/');
+        setCurrentRoute('/');
+      }
     });
     return () => setUnauthorizedHandler(null);
   }, []);
@@ -208,20 +246,53 @@ export const App: React.FC = () => {
   const handleLogin = async (email: string, password: string) => {
     const user = await loginUser(email, password);
     setAuthNotice(null);
+    setDemoEntryError(null);
     setAuthUser(user);
+    navigateTo('/workspace');
   };
 
-  const handleDemoLogin = async () => {
-    const user = await loginDemoUser();
+  const handleExploreWorkspace = async () => {
+    setDemoEntryError(null);
     setAuthNotice(null);
-    setAuthUser(user);
+
+    if (authUser) {
+      navigateTo('/workspace');
+      return;
+    }
+
+    try {
+      setIsEnteringWorkspace(true);
+      try {
+        const existingUser = await getCurrentUser();
+        setAuthUser(existingUser);
+        navigateTo('/workspace');
+        return;
+      } catch {
+        // No active session yet; proceed to create demo session
+      }
+
+      const demoUser = await loginDemoUser();
+      setAuthUser(demoUser);
+      navigateTo('/workspace');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Unable to open the interactive workspace right now. Please try again shortly.';
+      setDemoEntryError(message);
+    } finally {
+      setIsEnteringWorkspace(false);
+    }
   };
 
   const handleLogout = async () => {
+    const wasStaff = authUser?.role === 'admin' || authUser?.role === 'dispatcher';
     await logoutUser();
     setAuthUser(null);
     setAuthNotice(null);
+    setDemoEntryError(null);
     setActiveTab('overview');
+    navigateTo(wasStaff ? '/staff' : '/');
   };
 
   useEffect(() => {
@@ -866,6 +937,22 @@ export const App: React.FC = () => {
     }
   };
 
+  if (currentRoute === '/') {
+    return (
+      <LandingPage
+        onExploreWorkspace={handleExploreWorkspace}
+        onNavigateStaff={() => {
+          setDemoEntryError(null);
+          navigateTo('/staff');
+        }}
+        isEnteringWorkspace={isEnteringWorkspace}
+        entryError={demoEntryError}
+        sessionNotice={authNotice}
+        hasActiveSession={authUser !== null}
+      />
+    );
+  }
+
   if (isAuthChecking) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center p-6">
@@ -877,12 +964,38 @@ export const App: React.FC = () => {
     );
   }
 
-  if (!authUser) {
+  if (currentRoute === '/staff') {
+    if (authUser) {
+      return (
+        <LandingPage
+          onExploreWorkspace={handleExploreWorkspace}
+          onNavigateStaff={() => navigateTo('/workspace')}
+          isEnteringWorkspace={isEnteringWorkspace}
+          entryError={demoEntryError}
+          sessionNotice={authNotice}
+          hasActiveSession
+        />
+      );
+    }
+
     return (
       <LoginPage
         onLogin={handleLogin}
-        onDemoLogin={handleDemoLogin}
+        onBackHome={() => navigateTo('/')}
         notice={authNotice}
+      />
+    );
+  }
+
+  if (!authUser) {
+    return (
+      <LandingPage
+        onExploreWorkspace={handleExploreWorkspace}
+        onNavigateStaff={() => navigateTo('/staff')}
+        isEnteringWorkspace={isEnteringWorkspace}
+        entryError={demoEntryError}
+        sessionNotice={authNotice}
+        hasActiveSession={false}
       />
     );
   }
@@ -911,7 +1024,11 @@ export const App: React.FC = () => {
           onToggleSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
           incidents={incidents}
           isDemoMode={authUser.role === 'demo' || authUser.role === 'viewer'}
-          demoLabel={authUser.role === 'demo' ? 'Interactive Demo' : 'Read-Only Demo'}
+          demoLabel={
+            authUser.role === 'demo'
+              ? 'Interactive workspace · Sample operational data'
+              : 'Read-only workspace · Sample operational data'
+          }
         />
 
         {/* Dynamic Main Workspace Container */}
