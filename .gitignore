@@ -32,3 +32,6 @@ lerna-debug.log*
 # OS Files
 .DS_Store
 Thumbs.db
+
+# Generated Brag video output (host via GitHub Release / attachment, never commit mp4)
+brag-output/
