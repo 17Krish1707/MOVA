@@ -114,8 +114,12 @@ app.use(
   })
 );
 
-// 3. Explicit Body Limit & Session Middleware
+// 3. Explicit Body Limit, API Cache Protection & Session Middleware
 app.use(express.json({ limit: '100kb' }));
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
 app.use('/api', apiRateLimiter);
 app.use(createSessionMiddleware());
 

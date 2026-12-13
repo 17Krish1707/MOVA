@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "MOVA Last-Mile Operations Platform - Backend API",
   "main": "dist/index.js",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",

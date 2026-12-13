@@ -8,7 +8,7 @@ import { Vehicle } from './models/vehicle.model';
 import { Route } from './models/route.model';
 import { User } from './models/user.model';
 
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT) || 5000;
 
 const startServer = async () => {
   try {
@@ -41,8 +41,8 @@ const startServer = async () => {
       console.log('[MOVA Server] Running with in-memory persistence for local development. To connect to MongoDB, set MONGODB_URI in server/.env');
     }
 
-    app.listen(PORT, () => {
-      console.log(`[MOVA Server] API is running on http://localhost:${PORT}`);
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`[MOVA Server] API is running on http://0.0.0.0:${PORT}`);
       console.log(
         `[MOVA Server] Health check endpoint: http://localhost:${PORT}/api/health`
       );

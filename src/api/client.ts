@@ -15,6 +15,10 @@ const resolveApiConfig = (): { baseUrl: string; configError: string | null } => 
     return { baseUrl: 'http://localhost:5000', configError: null };
   }
 
+  if (raw === 'same-origin') {
+    return { baseUrl: '', configError: null };
+  }
+
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
