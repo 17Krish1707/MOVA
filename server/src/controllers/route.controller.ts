@@ -129,26 +129,62 @@ export const createRoute = catchAsync(
         const { driver: claimedDriver, vehicle: claimedVehicle } =
           await claimDispatchResources(driverId, vehicleId, session);
 
-        const updateResult = await Delivery.updateMany(
-          {
-            _id: { $in: deliveryObjectIds },
-            status: { $in: ['pending', 'delayed'] },
-            driverId: null,
-            vehicleId: null,
-          },
-          {
-            $set: {
-              driverId: claimedDriver._id,
-              driverName: claimedDriver.name,
-              vehicleId: claimedVehicle._id,
-              vehiclePlate: claimedVehicle.plateNumber,
-              status: 'in_transit',
-            },
-          },
-          { session }
-        );
+        const delayedIds = orderedDeliveries
+          .filter(
+            (d) => Boolean(d.manualDelayActive) || (d.incidentDelayMinutes ?? 0) > 0
+          )
+          .map((d) => d._id);
+        const nonDelayedIds = orderedDeliveries
+          .filter(
+            (d) => !d.manualDelayActive && (d.incidentDelayMinutes ?? 0) === 0
+          )
+          .map((d) => d._id);
 
-        if (updateResult.modifiedCount !== deliveryIds.length) {
+        let modifiedTotal = 0;
+        if (nonDelayedIds.length > 0) {
+          const r1 = await Delivery.updateMany(
+            {
+              _id: { $in: nonDelayedIds },
+              status: { $in: ['pending', 'delayed'] },
+              driverId: null,
+              vehicleId: null,
+            },
+            {
+              $set: {
+                driverId: claimedDriver._id,
+                driverName: claimedDriver.name,
+                vehicleId: claimedVehicle._id,
+                vehiclePlate: claimedVehicle.plateNumber,
+                status: 'in_transit',
+              },
+            },
+            { session }
+          );
+          modifiedTotal += r1.modifiedCount;
+        }
+        if (delayedIds.length > 0) {
+          const r2 = await Delivery.updateMany(
+            {
+              _id: { $in: delayedIds },
+              status: { $in: ['pending', 'delayed'] },
+              driverId: null,
+              vehicleId: null,
+            },
+            {
+              $set: {
+                driverId: claimedDriver._id,
+                driverName: claimedDriver.name,
+                vehicleId: claimedVehicle._id,
+                vehiclePlate: claimedVehicle.plateNumber,
+                status: 'delayed',
+              },
+            },
+            { session }
+          );
+          modifiedTotal += r2.modifiedCount;
+        }
+
+        if (modifiedTotal !== deliveryIds.length) {
           throw new AppError(
             409,
             'One or more selected deliveries were claimed or modified concurrently.'

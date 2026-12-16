@@ -48,7 +48,7 @@ export const recalculateDeliveriesEta = async (
         (delivery.activeIncidentIds?.length ?? 0) !== 0 ||
         delivery.eta.getTime() !== nextEta.getTime();
 
-      if (changed) {
+      if (changed || delivery.manualDelayActive) {
         const saved = await Delivery.findByIdAndUpdate(
           delivery._id,
           {
@@ -57,6 +57,7 @@ export const recalculateDeliveriesEta = async (
               eta: nextEta,
               incidentDelayMinutes: 0,
               activeIncidentIds: [],
+              manualDelayActive: false,
             },
           },
           { returnDocument: 'after', session }
@@ -89,12 +90,13 @@ export const recalculateDeliveriesEta = async (
     }
 
     const adjustedEta = new Date(baseline.getTime() + totalDelayMinutes * 60_000);
-    let nextStatus = delivery.status;
-    if (totalDelayMinutes > 0 && (delivery.status === 'in_transit' || delivery.status === 'pending')) {
-      nextStatus = 'delayed';
-    } else if (totalDelayMinutes === 0 && delivery.status === 'delayed') {
-      nextStatus = delivery.driverId ? 'in_transit' : 'pending';
-    }
+    const hasManualDelay = Boolean(delivery.manualDelayActive);
+    const nextStatus =
+      hasManualDelay || totalDelayMinutes > 0
+        ? 'delayed'
+        : delivery.driverId
+        ? 'in_transit'
+        : 'pending';
 
     const saved = await Delivery.findByIdAndUpdate(
       delivery._id,

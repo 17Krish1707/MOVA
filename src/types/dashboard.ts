@@ -19,6 +19,7 @@ export interface Delivery {
   originalEta?: string | null;
   incidentDelayMinutes?: number;
   activeIncidentIds?: string[];
+  manualDelayActive?: boolean;
   packagesCount: number;
   weightKg: number;
   createdAt: string;

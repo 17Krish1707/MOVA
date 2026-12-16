@@ -46,8 +46,11 @@ const resolveIncidentTargets = async (
     if (!route) {
       throw new AppError(404, `Referenced route '${scope.routeId}' not found`);
     }
-    if (route.status === 'cancelled') {
-      throw new AppError(400, `Cannot link an incident to cancelled route '${route.routeCode}'.`);
+    if (route.status === 'cancelled' || route.status === 'completed') {
+      throw new AppError(
+        400,
+        `Cannot link an incident to ${route.status} route '${route.routeCode}'.`
+      );
     }
 
     const pendingStopDeliveryIds = route.stops

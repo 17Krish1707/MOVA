@@ -18,6 +18,7 @@ export interface IDelivery extends Document {
   originalEta?: Date | null;
   incidentDelayMinutes: number;
   activeIncidentIds: mongoose.Types.ObjectId[];
+  manualDelayActive: boolean;
   packagesCount: number;
   weightKg: number;
   notes?: string;
@@ -108,6 +109,10 @@ const deliverySchema = new Schema<IDelivery>(
       type: [Schema.Types.ObjectId],
       ref: 'Incident',
       default: [],
+    },
+    manualDelayActive: {
+      type: Boolean,
+      default: false,
     },
     packagesCount: {
       type: Number,

@@ -52,6 +52,7 @@ const deliveryObjectSchema = z
       .min(1, 'Destination city cannot be empty'),
 
     status: deliveryStatusEnum.optional(),
+    manualDelayActive: z.boolean().optional(),
     priority: priorityLevelEnum.optional(),
 
     eta: z

@@ -579,4 +579,250 @@ describe('MOVA Operational Logic & Edge-Case Regression Suite', () => {
     assert.equal(typeof ana.json.incidents.openDelayMinutes, 'number');
     assert.equal(typeof ana.json.deliveries.incidentDelayedCount, 'number');
   });
+
+  it('6. Manual delay vs incident delay consistency, baseline ETA edit, scope change, and terminal delivery exclusion', async () => {
+    const drv = await mkDriver('06');
+    const veh = await mkVehicle('06');
+    const d1 = await mkDelivery('M1', 120);
+    const d2 = await mkDelivery('M2', 120);
+    const baseEta1 = new Date(d1.eta).getTime();
+
+    // 1. Apply manual delay on d1 (unassigned)
+    const manDelay = await adminClient.req(`/api/deliveries/${d1._id}`, {
+      method: 'PATCH',
+      body: { status: 'delayed' },
+    });
+    assert.equal(manDelay.status, 200);
+    assert.equal(manDelay.json.manualDelayActive, true);
+    assert.equal(manDelay.json.status, 'delayed');
+
+    // 2. Assign incident-delayed / manual-delayed delivery preserves delayed status
+    const inc1Res = await adminClient.req('/api/incidents', {
+      method: 'POST',
+      body: {
+        deliveryId: d1._id,
+        estimatedDelayMinutes: 25,
+        type: 'Traffic Delay',
+        severity: 'medium',
+        description: `${PREFIX} M1 25m delay`,
+      },
+    });
+    assert.equal(inc1Res.status, 201);
+    const inc1 = inc1Res.json;
+    createdIds.incidents.push(new mongoose.Types.ObjectId(inc1._id));
+
+    const assign1 = await adminClient.req(`/api/deliveries/${d1._id}/assign`, {
+      method: 'POST',
+      body: { driverId: drv._id, vehicleId: veh._id },
+    });
+    assert.equal(assign1.status, 200);
+    assert.equal(assign1.json.delivery.status, 'delayed');
+    assert.equal(assign1.json.delivery.incidentDelayMinutes, 25);
+
+    // 3. Editing baseline ETA preserves +25m incident delay without drift
+    const newBaseIso = new Date(baseEta1 + 60 * 60_000).toISOString();
+    const editEta = await adminClient.req(`/api/deliveries/${d1._id}`, {
+      method: 'PATCH',
+      body: { eta: newBaseIso },
+    });
+    assert.equal(editEta.status, 200);
+    assert.equal(new Date(editEta.json.originalEta).getTime(), new Date(newBaseIso).getTime());
+    assert.equal(new Date(editEta.json.eta).getTime(), new Date(newBaseIso).getTime() + 25 * 60_000);
+
+    // 4. Clearing manualDelayActive does NOT clear active incident delay
+    const clearManual = await adminClient.req(`/api/deliveries/${d1._id}`, {
+      method: 'PATCH',
+      body: { manualDelayActive: false },
+    });
+    assert.equal(clearManual.status, 200);
+    assert.equal(clearManual.json.manualDelayActive, false);
+    assert.equal(clearManual.json.status, 'delayed');
+    assert.equal(clearManual.json.incidentDelayMinutes, 25);
+
+    // 5. Re-enable manualDelayActive, then resolve incident -> status MUST stay 'delayed' because manual delay remains
+    await adminClient.req(`/api/deliveries/${d1._id}`, {
+      method: 'PATCH',
+      body: { manualDelayActive: true },
+    });
+
+    // Change scope of inc1 from d1 to d2 -> d1 delay becomes 0 (but stays delayed due to manualDelayActive), d2 gets +25m
+    const moveScope = await adminClient.req(`/api/incidents/${inc1._id}`, {
+      method: 'PATCH',
+      body: { deliveryId: d2._id },
+    });
+    assert.equal(moveScope.status, 200);
+    const d1AfterMove = await Delivery.findById(d1._id);
+    const d2AfterMove = await Delivery.findById(d2._id);
+    assert.equal(d1AfterMove?.incidentDelayMinutes, 0);
+    assert.equal(d1AfterMove?.status, 'delayed');
+    assert.equal(d2AfterMove?.incidentDelayMinutes, 25);
+    assert.equal(d2AfterMove?.status, 'delayed');
+
+    // Clear manualDelayActive on d1 now that no incident affects it -> assigned d1 restores to 'in_transit'
+    const clearManual2 = await adminClient.req(`/api/deliveries/${d1._id}`, {
+      method: 'PATCH',
+      body: { manualDelayActive: false },
+    });
+    assert.equal(clearManual2.status, 200);
+    assert.equal(clearManual2.json.status, 'in_transit');
+
+    // Resolve inc1 on d2 -> unassigned d2 restores to 'pending'
+    const resInc1 = await adminClient.req(`/api/incidents/${inc1._id}/resolve`, {
+      method: 'PATCH',
+      body: { resolutionNotes: 'Resolved' },
+    });
+    assert.equal(resInc1.status, 200);
+    const d2AfterRes = await Delivery.findById(d2._id);
+    assert.equal(d2AfterRes?.status, 'pending');
+    assert.equal(d2AfterRes?.incidentDelayMinutes, 0);
+
+    // Terminal delivery (delivered) is never reopened by incident creation
+    const deliverD1 = await adminClient.req(`/api/deliveries/${d1._id}`, {
+      method: 'PATCH',
+      body: { status: 'delivered' },
+    });
+    assert.equal(deliverD1.status, 200);
+    const incTerminal = await adminClient.req('/api/incidents', {
+      method: 'POST',
+      body: {
+        deliveryId: d1._id,
+        estimatedDelayMinutes: 20,
+        type: 'Address Error',
+        severity: 'low',
+        description: `${PREFIX} post-delivery note`,
+      },
+    });
+    assert.equal(incTerminal.status, 201);
+    createdIds.incidents.push(new mongoose.Types.ObjectId(incTerminal.json._id));
+    const d1AfterTerminalInc = await Delivery.findById(d1._id);
+    assert.equal(d1AfterTerminalInc?.status, 'delivered');
+    assert.equal(d1AfterTerminalInc?.incidentDelayMinutes, 0);
+  });
+
+  it('7. Route skip/cancel edge cases, invalid reorder permutations, and completed/cancelled route incident rejection', async () => {
+    const drv = await mkDriver('07');
+    const veh = await mkVehicle('07');
+    const d1 = await mkDelivery('RS1');
+    const d2 = await mkDelivery('RS2');
+    const d3 = await mkDelivery('RS3');
+
+    const rteRes = await adminClient.req('/api/routes', {
+      method: 'POST',
+      body: {
+        routeCode: `${PREFIX}-RTE-7`,
+        driverId: drv._id,
+        vehicleId: veh._id,
+        deliveryIds: [d1._id, d2._id, d3._id],
+      },
+    });
+    assert.equal(rteRes.status, 201);
+    const rte = rteRes.json;
+    createdIds.routes.push(new mongoose.Types.ObjectId(rte._id));
+
+    // Active route blocks driver and vehicle deactivation
+    assert.equal((await adminClient.req(`/api/drivers/${drv._id}/deactivate`, { method: 'PATCH' })).status, 409);
+    assert.equal((await adminClient.req(`/api/vehicles/${veh._id}/deactivate`, { method: 'PATCH' })).status, 409);
+
+    // Invalid reorder permutations: duplicate, missing/incomplete, foreign ID
+    assert.equal((await adminClient.req(`/api/routes/${rte._id}/stops/reorder`, { method: 'PATCH', body: { deliveryIds: [d1._id, d1._id, d2._id] } })).status, 400);
+    assert.equal((await adminClient.req(`/api/routes/${rte._id}/stops/reorder`, { method: 'PATCH', body: { deliveryIds: [d1._id, d2._id] } })).status, 400);
+    assert.equal((await adminClient.req(`/api/routes/${rte._id}/stops/reorder`, { method: 'PATCH', body: { deliveryIds: [d1._id, d2._id, '650000000000000000000099'] } })).status, 400);
+
+    // Start route, complete d1, skip d2 -> d2 unassigned & pending (not delivered!), driver/vehicle still claimed for d3
+    assert.equal((await adminClient.req(`/api/routes/${rte._id}/start`, { method: 'PATCH' })).status, 200);
+    assert.equal((await adminClient.req(`/api/routes/${rte._id}/stops/${d1._id}/complete`, { method: 'PATCH' })).status, 200);
+
+    const skipD2 = await adminClient.req(`/api/routes/${rte._id}/stops/${d2._id}/skip`, {
+      method: 'PATCH',
+      body: { reason: 'Customer rescheduled' },
+    });
+    assert.equal(skipD2.status, 200);
+    assert.equal(skipD2.json.delivery.status, 'pending');
+    assert.equal(skipD2.json.delivery.driverId, null);
+
+    // Skipping d2 twice rejected (400)
+    const skipD2Again = await adminClient.req(`/api/routes/${rte._id}/stops/${d2._id}/skip`, {
+      method: 'PATCH',
+      body: { reason: 'Duplicate skip' },
+    });
+    assert.equal(skipD2Again.status, 400);
+
+    // Completing d1 twice rejected (400)
+    const completeD1Again = await adminClient.req(`/api/routes/${rte._id}/stops/${d1._id}/complete`, { method: 'PATCH' });
+    assert.equal(completeD1Again.status, 400);
+
+    // Driver still on_delivery while d3 is pending
+    assert.equal((await Driver.findById(drv._id))?.status, 'on_delivery');
+
+    // Cancel remaining partially completed route -> d1 stays delivered, d3 unassigned & pending, resources released
+    const cancelRte = await adminClient.req(`/api/routes/${rte._id}/cancel`, {
+      method: 'PATCH',
+      body: { reason: 'Shift ended' },
+    });
+    assert.equal(cancelRte.status, 200);
+    assert.equal(cancelRte.json.status, 'cancelled');
+    assert.equal((await Delivery.findById(d1._id))?.status, 'delivered');
+    assert.equal((await Delivery.findById(d3._id))?.status, 'pending');
+    assert.equal((await Delivery.findById(d3._id))?.driverId, null);
+    assert.equal((await Driver.findById(drv._id))?.status, 'available');
+    assert.equal((await Vehicle.findById(veh._id))?.status, 'idle');
+
+    // Linking an incident to cancelled route rejected (400)
+    const incCancelledRte = await adminClient.req('/api/incidents', {
+      method: 'POST',
+      body: {
+        routeId: rte._id,
+        estimatedDelayMinutes: 10,
+        type: 'Traffic Delay',
+        severity: 'low',
+        description: `${PREFIX} cancelled route test`,
+      },
+    });
+    assert.equal(incCancelledRte.status, 400);
+  });
+
+  it('8. Completed route rejects new route-scoped incident and failed dispatch rolls back driver/vehicle claims', async () => {
+    const drv = await mkDriver('08');
+    const veh = await mkVehicle('08');
+    const d1 = await mkDelivery('F1');
+
+    // Complete a 1-stop route
+    const rteRes = await adminClient.req('/api/routes', {
+      method: 'POST',
+      body: {
+        routeCode: `${PREFIX}-RTE-8`,
+        driverId: drv._id,
+        vehicleId: veh._id,
+        deliveryIds: [d1._id],
+      },
+    });
+    assert.equal(rteRes.status, 201);
+    const rte = rteRes.json;
+    createdIds.routes.push(new mongoose.Types.ObjectId(rte._id));
+
+    assert.equal((await adminClient.req(`/api/routes/${rte._id}/start`, { method: 'PATCH' })).status, 200);
+    assert.equal((await adminClient.req(`/api/routes/${rte._id}/stops/${d1._id}/complete`, { method: 'PATCH' })).status, 200);
+
+    // Linking an incident to completed route rejected (400)
+    const incCompletedRte = await adminClient.req('/api/incidents', {
+      method: 'POST',
+      body: {
+        routeId: rte._id,
+        estimatedDelayMinutes: 15,
+        type: 'Traffic Delay',
+        severity: 'low',
+        description: `${PREFIX} completed route test`,
+      },
+    });
+    assert.equal(incCompletedRte.status, 400);
+
+    // Failed dispatch transaction (assigning already-delivered d1) leaves driver available and vehicle idle
+    const badAssign = await adminClient.req(`/api/deliveries/${d1._id}/assign`, {
+      method: 'POST',
+      body: { driverId: drv._id, vehicleId: veh._id },
+    });
+    assert.equal(badAssign.status, 400);
+    assert.equal((await Driver.findById(drv._id))?.status, 'available');
+    assert.equal((await Vehicle.findById(veh._id))?.status, 'idle');
+  });
 });

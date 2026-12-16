@@ -498,7 +498,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     {analytics.routes.total} routes
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2.5 text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
                   <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
                     <div className="font-mono text-lg font-bold text-slate-200 tabular-nums">
                       {analytics.routes.byStatus.planned}
@@ -517,6 +517,20 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     </div>
                     <div className="text-[11px] text-slate-500">Completed</div>
                   </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+                    <div className="font-mono text-lg font-bold text-rose-400 tabular-nums">
+                      {analytics.routes.byStatus.cancelled ?? 0}
+                    </div>
+                    <div className="text-[11px] text-slate-500">Cancelled</div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-400 pt-1">
+                  <span>
+                    {analytics.routes.completedStops} / {analytics.routes.eligibleStops ?? analytics.routes.totalStops} eligible stops completed
+                  </span>
+                  <span className="font-mono text-amber-400 tabular-nums">
+                    {analytics.routes.skippedStops ?? 0} skipped
+                  </span>
                 </div>
               </div>
 
@@ -526,7 +540,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     Incident Severity & Categories
                   </h3>
                   <span className="font-mono text-xs text-slate-400 tabular-nums">
-                    {analytics.incidents.resolutionRate}% resolved
+                    {analytics.incidents.resolutionRate}% resolved · {analytics.incidents.openDelayMinutes ?? 0}m open delay
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2.5 text-center">

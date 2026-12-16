@@ -51,6 +51,7 @@ flowchart LR
    - Full CRUD with unique, uppercase-normalized, MongoDB-indexed `trackingCode` (`MOV-DEMO-*` in the public sandbox).
    - Search and filter by status, priority, city, or tracking code.
    - Strict `PATCH` validation blocking direct transitions into `in_transit` or assignment-field tampering.
+   - **Delay Status Semantics:** Distinguishes manual delays (`manualDelayActive`) from incident-driven delays (`incidentDelayMinutes > 0`). Assigning or routing a delayed delivery preserves `delayed` status; resolving an incident removes only its delay contribution without erasing a separate manual delay (and vice versa), restoring `in_transit` (if assigned) or `pending` (if unassigned) only when both clear.
 3. **Drivers & Vehicles Fleet**
    - Database-backed drivers (unique indexed `phone`, status `available | on_delivery | resting | offline`, battery telemetry, rating, and `dropsCompletedToday`).
    - Database-backed vehicles (normalized unique `plateNumber`, type `Electric Van | Cargo Bike | EV Truck | Standard Van`, payload capacity, `idle | active | maintenance`).

@@ -209,6 +209,10 @@ export const createDelivery = catchAsync(
         originalEta: new Date(req.body.eta),
         incidentDelayMinutes: 0,
         activeIncidentIds: [],
+        manualDelayActive:
+          req.body.manualDelayActive ?? req.body.status === 'delayed',
+        status:
+          req.body.manualDelayActive === true ? 'delayed' : req.body.status ?? 'pending',
       });
       const savedDelivery = await newDelivery.save();
       res.status(201).json(savedDelivery);
@@ -420,11 +424,21 @@ export const updateDelivery = catchAsync(
             updateFields.completedByDriver = existingDelivery.driverId ?? null;
             updateFields.incidentDelayMinutes = 0;
             updateFields.activeIncidentIds = [];
+            updateFields.manualDelayActive = false;
           } else if (req.body.status === 'cancelled') {
             updateFields.incidentDelayMinutes = 0;
             updateFields.activeIncidentIds = [];
+            updateFields.manualDelayActive = false;
             updateFields.eta = baselineEta;
             updateFields.originalEta = baselineEta;
+          } else {
+            if (req.body.status === 'delayed') {
+              updateFields.manualDelayActive = true;
+            } else if (req.body.status === 'pending') {
+              updateFields.manualDelayActive = false;
+            } else if (req.body.manualDelayActive === true) {
+              updateFields.status = 'delayed';
+            }
           }
 
           const updatedDeliveryDoc = await Delivery.findOneAndUpdate(
@@ -449,8 +463,15 @@ export const updateDelivery = catchAsync(
 
           let finalDelivery: IDelivery = updatedDeliveryDoc;
 
-          // Re-apply active incident delay if baseline ETA was edited on a non-terminal delivery
-          if (req.body.eta !== undefined && !isTerminalStatus(finalDelivery.status)) {
+          // Recompute ETA and effective status from baseline + open incidents + manualDelayActive
+          const needsRecalc =
+            !isTerminalStatus(finalDelivery.status) &&
+            (req.body.eta !== undefined ||
+              req.body.manualDelayActive !== undefined ||
+              req.body.status === 'pending' ||
+              req.body.status === 'delayed');
+
+          if (needsRecalc) {
             const [recalculated] = await recalculateDeliveriesEta([finalDelivery._id as mongoose.Types.ObjectId], session);
             if (recalculated) {
               finalDelivery = recalculated;
@@ -681,6 +702,10 @@ export const assignDelivery = catchAsync(
         const { driver: claimedDriver, vehicle: claimedVehicle } =
           await claimDispatchResources(driverId, vehicleId, session, [delivery._id]);
 
+        const isDelayed =
+          Boolean(delivery.manualDelayActive) ||
+          (delivery.incidentDelayMinutes ?? 0) > 0;
+
         const assignedDelivery = await Delivery.findOneAndUpdate(
           {
             _id: delivery._id,
@@ -694,7 +719,7 @@ export const assignDelivery = catchAsync(
               driverName: claimedDriver.name,
               vehicleId: claimedVehicle._id,
               vehiclePlate: claimedVehicle.plateNumber,
-              status: 'in_transit',
+              status: isDelayed ? 'delayed' : 'in_transit',
             },
           },
           { returnDocument: 'after', session }
@@ -777,6 +802,10 @@ export const unassignDelivery = catchAsync(
         const previousDriverId = delivery.driverId;
         const previousVehicleId = delivery.vehicleId;
 
+        const isDelayed =
+          Boolean(delivery.manualDelayActive) ||
+          (delivery.incidentDelayMinutes ?? 0) > 0;
+
         const unassignedDelivery = await Delivery.findOneAndUpdate(
           {
             _id: delivery._id,
@@ -789,7 +818,7 @@ export const unassignDelivery = catchAsync(
               driverName: null,
               vehicleId: null,
               vehiclePlate: null,
-              status: 'pending',
+              status: isDelayed ? 'delayed' : 'pending',
             },
           },
           { returnDocument: 'after', session }

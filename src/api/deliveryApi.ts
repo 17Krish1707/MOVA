@@ -23,6 +23,7 @@ export interface RawDeliveryResponse {
   originalEta?: string | null;
   incidentDelayMinutes?: number;
   activeIncidentIds?: string[];
+  manualDelayActive?: boolean;
   packagesCount: number;
   weightKg: number;
   notes?: string;
@@ -81,6 +82,7 @@ export const mapDeliveryResponse = (raw: RawDeliveryResponse): Delivery => ({
   originalEta: raw.originalEta ?? null,
   incidentDelayMinutes: raw.incidentDelayMinutes ?? 0,
   activeIncidentIds: (raw.activeIncidentIds ?? []).map(String),
+  manualDelayActive: raw.manualDelayActive ?? false,
   packagesCount: raw.packagesCount,
   weightKg: raw.weightKg,
   createdAt: raw.createdAt,
