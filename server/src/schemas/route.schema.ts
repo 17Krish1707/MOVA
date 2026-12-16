@@ -45,7 +45,23 @@ export const completeRouteStopParamsSchema = z.object({
   deliveryId: objectIdSchema,
 });
 
+export const skipRouteStopSchema = z
+  .object({
+    reason: z.string().trim().max(300, 'Skip reason must be 300 characters or fewer').optional(),
+  })
+  .strict()
+  .optional();
+
+export const cancelRouteSchema = z
+  .object({
+    reason: z.string().trim().max(300, 'Cancellation reason must be 300 characters or fewer').optional(),
+  })
+  .strict()
+  .optional();
+
 export type CreateRouteDTO = z.infer<typeof createRouteSchema>;
 export type ReorderRouteStopsDTO = z.infer<typeof reorderRouteStopsSchema>;
 export type RouteParamsDTO = z.infer<typeof routeParamsSchema>;
 export type CompleteRouteStopParamsDTO = z.infer<typeof completeRouteStopParamsSchema>;
+export type SkipRouteStopDTO = z.infer<typeof skipRouteStopSchema>;
+export type CancelRouteDTO = z.infer<typeof cancelRouteSchema>;

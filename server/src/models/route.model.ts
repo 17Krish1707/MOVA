@@ -1,7 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
-export type RouteStatus = 'planned' | 'in_progress' | 'completed';
-export type RouteStopStatus = 'pending' | 'completed';
+export type RouteStatus = 'planned' | 'in_progress' | 'completed' | 'cancelled';
+export type RouteStopStatus = 'pending' | 'completed' | 'skipped';
 
 export interface IRouteStop {
   deliveryId: mongoose.Types.ObjectId;
@@ -12,6 +12,9 @@ export interface IRouteStop {
   destinationAddress: string;
   destinationCity: string;
   completedAt: Date | null;
+  skipReason?: string | null;
+  skippedAt?: Date | null;
+  skippedBy?: string | null;
 }
 
 export interface IRoute extends Document {
@@ -24,6 +27,8 @@ export interface IRoute extends Document {
   status: RouteStatus;
   startedAt: Date | null;
   completedAt: Date | null;
+  cancelledAt?: Date | null;
+  cancellationReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -43,7 +48,7 @@ const routeStopSchema = new Schema<IRouteStop>(
     status: {
       type: String,
       required: true,
-      enum: ['pending', 'completed'],
+      enum: ['pending', 'completed', 'skipped'],
       default: 'pending',
     },
     trackingCode: {
@@ -69,6 +74,20 @@ const routeStopSchema = new Schema<IRouteStop>(
     },
     completedAt: {
       type: Date,
+      default: null,
+    },
+    skipReason: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    skippedAt: {
+      type: Date,
+      default: null,
+    },
+    skippedBy: {
+      type: String,
+      trim: true,
       default: null,
     },
   },
@@ -116,7 +135,7 @@ const routeSchema = new Schema<IRoute>(
     status: {
       type: String,
       required: true,
-      enum: ['planned', 'in_progress', 'completed'],
+      enum: ['planned', 'in_progress', 'completed', 'cancelled'],
       default: 'planned',
     },
     startedAt: {
@@ -125,6 +144,15 @@ const routeSchema = new Schema<IRoute>(
     },
     completedAt: {
       type: Date,
+      default: null,
+    },
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
+    cancellationReason: {
+      type: String,
+      trim: true,
       default: null,
     },
   },

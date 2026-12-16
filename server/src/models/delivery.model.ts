@@ -15,6 +15,9 @@ export interface IDelivery extends Document {
   status: 'pending' | 'in_transit' | 'delayed' | 'delivered' | 'cancelled';
   priority: 'low' | 'normal' | 'high' | 'urgent';
   eta: Date;
+  originalEta?: Date | null;
+  incidentDelayMinutes: number;
+  activeIncidentIds: mongoose.Types.ObjectId[];
   packagesCount: number;
   weightKg: number;
   notes?: string;
@@ -91,6 +94,20 @@ const deliverySchema = new Schema<IDelivery>(
     eta: {
       type: Date,
       required: true,
+    },
+    originalEta: {
+      type: Date,
+      default: null,
+    },
+    incidentDelayMinutes: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    activeIncidentIds: {
+      type: [Schema.Types.ObjectId],
+      ref: 'Incident',
+      default: [],
     },
     packagesCount: {
       type: Number,

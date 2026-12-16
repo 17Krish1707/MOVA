@@ -60,12 +60,14 @@ flowchart LR
    - `POST /api/deliveries/:id/unassign` and terminal delivery transitions (`delivered` / `cancelled`) safely release driver and vehicle resources.
 5. **Multi-Stop Routes & Stops**
    - Route-first multi-stop dispatch (`POST /api/routes`) claims one driver and vehicle once for an ordered list of pending/delayed deliveries.
-   - Supports stop sequence reordering (`PATCH /api/routes/:id/stops/reorder`), route start (`PATCH /api/routes/:id/start`), and individual stop completion (`PATCH /api/routes/:id/stops/:deliveryId/complete`) with automatic resource release when the final stop completes.
-6. **Incident Management**
-   - Log exceptions (`Traffic Delay`, `Customer Unavailable`, `Vehicle Malfunction`, `Address Error`) with `low | medium | high` severity and optional delivery ObjectId linkage.
+   - Supports stop sequence reordering (`PATCH /api/routes/:id/stops/reorder`), route start (`PATCH /api/routes/:id/start`), ordered stop completion (`PATCH /api/routes/:id/stops/:deliveryId/complete`), explicit stop skipping (`PATCH /api/routes/:id/stops/:deliveryId/skip`), and full route cancellation (`PATCH /api/routes/:id/cancel`).
+   - Cancelling a delivery on an active route automatically marks its route stop `skipped` (preserving audit reason/timestamp) and closes the route as `completed` (if at least one stop completed) or `cancelled` (if all stops were skipped), releasing resources only when no other active work uses them.
+6. **Incident Management & ETA Impact**
+   - Log exceptions (`Traffic Delay`, `Customer Unavailable`, `Vehicle Malfunction`, `Address Error`) scoped to a specific delivery, an active route (affecting all pending stops), or general operations, with an explicit dispatcher-entered `estimatedDelayMinutes` (`0–1440`).
+   - Delivery ETAs preserve an immutable `originalEta` baseline and deterministically recompute the adjusted `eta` across all open incidents without cumulative drift. Resolving an incident removes only its delay contribution.
    - `PATCH /api/incidents/:id/resolve` transitions incidents to an immutable `resolved` audit state.
 7. **Operational Analytics**
-   - Server-side MongoDB aggregation pipelines filtered by UTC `createdAt` windows (`7d`, `30d`, `90d`, `all`) alongside live fleet activation/status snapshots, daily deliveries created, top drivers, and active vehicle utilization.
+   - Server-side MongoDB aggregation pipelines filtered by UTC `createdAt` windows (`7d`, `30d`, `90d`, `all`) alongside live fleet activation/status snapshots, route `cancelled`/`skipped` stop metrics, open incident delay minutes, daily deliveries created, top drivers, and active vehicle utilization.
 
 ---
 
@@ -151,12 +153,13 @@ cp server/.env.example server/.env
 npm run dev:all
 ```
 
-### 4. Production Build & Lint
+### 4. Production Build, Regression Tests & Lint
 
 ```bash
-npm run build         # Type-check & build frontend -> dist/
-npm run lint          # Run oxlint across frontend
-npm run server:build  # Compile Express backend -> server/dist/
+npm run build                         # Type-check & build frontend -> dist/
+npm run lint                          # Run oxlint across frontend
+npm run server:build                  # Compile Express backend -> server/dist/
+npm --prefix server run test:regression  # Run operational & edge-case regression suite
 ```
 
 ---

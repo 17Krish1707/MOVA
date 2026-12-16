@@ -57,6 +57,8 @@ import {
   reorderRouteStops,
   startRoute,
   completeRouteStop,
+  skipRouteStop,
+  cancelRoute,
   getOperationalAnalytics,
 } from './api';
 import type {
@@ -501,7 +503,7 @@ export const App: React.FC = () => {
       }
 
       if (updated.status === 'delivered' || updated.status === 'cancelled') {
-        void Promise.all([fetchDrivers(), fetchVehicles()]);
+        void Promise.all([fetchDrivers(), fetchVehicles(), fetchRoutes()]);
       }
 
       setEditingDelivery(null);
@@ -535,7 +537,7 @@ export const App: React.FC = () => {
     }
 
     if (updated.status === 'delivered' || updated.status === 'cancelled') {
-      void Promise.all([fetchDrivers(), fetchVehicles()]);
+      void Promise.all([fetchDrivers(), fetchVehicles(), fetchRoutes()]);
     }
 
     setToast({
@@ -870,6 +872,60 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleSkipRouteStop = async (routeId: string, deliveryId: string, reason?: string) => {
+    try {
+      setIsRouteSubmitting(true);
+      setRouteMutationError(null);
+      const { route, delivery } = await skipRouteStop(routeId, deliveryId, reason);
+      setRoutes((prev) => prev.map((r) => (r.id === route.id ? route : r)));
+      if (delivery) {
+        setDeliveries((prev) => prev.map((d) => (d.id === delivery.id ? delivery : d)));
+        if (selectedDelivery && selectedDelivery.id === delivery.id) {
+          setSelectedDelivery(delivery);
+        }
+      }
+      if (selectedRoute && selectedRoute.id === route.id) {
+        setSelectedRoute(route);
+      }
+      void Promise.all([fetchDrivers(), fetchVehicles()]);
+      setToast({
+        type: 'success',
+        title: 'Stop Skipped',
+        message: `Stop on ${route.routeCode} marked skipped.`,
+      });
+    } catch (err: unknown) {
+      console.error('Skip stop error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to skip stop.';
+      setRouteMutationError(message);
+    } finally {
+      setIsRouteSubmitting(false);
+    }
+  };
+
+  const handleCancelRoute = async (routeId: string, reason?: string) => {
+    try {
+      setIsRouteSubmitting(true);
+      setRouteMutationError(null);
+      const cancelled = await cancelRoute(routeId, reason);
+      setRoutes((prev) => prev.map((r) => (r.id === cancelled.id ? cancelled : r)));
+      if (selectedRoute && selectedRoute.id === cancelled.id) {
+        setSelectedRoute(cancelled);
+      }
+      void Promise.all([fetchDeliveries(), fetchDrivers(), fetchVehicles()]);
+      setToast({
+        type: 'success',
+        title: 'Route Cancelled',
+        message: `Route ${cancelled.routeCode} cancelled and resources released.`,
+      });
+    } catch (err: unknown) {
+      console.error('Cancel route error:', err);
+      const message = err instanceof Error ? err.message : 'Failed to cancel route.';
+      setRouteMutationError(message);
+    } finally {
+      setIsRouteSubmitting(false);
+    }
+  };
+
   // INCIDENT MUTATIONS
   const handleSaveIncident = async (input: CreateIncidentInput | UpdateIncidentInput) => {
     try {
@@ -884,6 +940,7 @@ export const App: React.FC = () => {
         }
         setEditingIncident(null);
         setIsIncidentFormOpen(false);
+        void fetchDeliveries();
         setToast({
           type: 'success',
           title: 'Incident Updated',
@@ -893,6 +950,7 @@ export const App: React.FC = () => {
         const created = await createIncident(input as CreateIncidentInput);
         setIncidents((prev) => [created, ...prev]);
         setIsIncidentFormOpen(false);
+        void fetchDeliveries();
         setToast({
           type: 'success',
           title: 'Incident Reported',
@@ -919,6 +977,7 @@ export const App: React.FC = () => {
       if (selectedIncident && selectedIncident.id === resolved.id) {
         setSelectedIncident(resolved);
       }
+      void fetchDeliveries();
       setToast({
         type: 'success',
         title: 'Incident Resolved',
@@ -1251,6 +1310,7 @@ export const App: React.FC = () => {
       {/* 1. Slide-over Order Manifest Drawer */}
       <DeliveryDetailsModal
         delivery={selectedDelivery}
+        incidents={incidents}
         onClose={() => setSelectedDelivery(null)}
         onEdit={(delivery) => {
           if (isViewer) return;
@@ -1418,6 +1478,7 @@ export const App: React.FC = () => {
           isOpen={isIncidentFormOpen}
           incident={editingIncident}
           deliveries={deliveries}
+          routes={routes}
           onClose={() => {
             setIsIncidentFormOpen(false);
             setEditingIncident(null);
@@ -1439,6 +1500,8 @@ export const App: React.FC = () => {
         onReorderStops={handleReorderRouteStops}
         onStartRoute={handleStartRoute}
         onCompleteStop={handleCompleteRouteStop}
+        onSkipStop={handleSkipRouteStop}
+        onCancelRoute={handleCancelRoute}
         isMutating={isRouteSubmitting}
         mutationError={routeMutationError}
         readOnly={isViewer}

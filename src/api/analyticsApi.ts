@@ -43,6 +43,7 @@ export interface OperationalAnalytics {
     completionRate: number;
     totalPackages: number;
     totalWeightKg: number;
+    incidentDelayedCount?: number;
     dailyVolume: DailyCreatedVolumePoint[];
   };
   fleet: {
@@ -67,6 +68,8 @@ export interface OperationalAnalytics {
     byStatus: Record<RouteStatus, number>;
     totalStops: number;
     completedStops: number;
+    skippedStops?: number;
+    eligibleStops?: number;
     stopCompletionRate: number;
     avgDurationMinutes: number | null;
   };
@@ -74,6 +77,7 @@ export interface OperationalAnalytics {
     total: number;
     open: number;
     resolved: number;
+    openDelayMinutes?: number;
     resolutionRate: number;
     bySeverity: Record<IncidentSeverity, number>;
     byCategory: Record<IncidentCategory, number>;

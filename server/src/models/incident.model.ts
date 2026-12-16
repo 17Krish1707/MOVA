@@ -13,6 +13,10 @@ export type IncidentStatus = 'open' | 'resolved';
 export interface IIncident extends Document {
   deliveryId: mongoose.Types.ObjectId | null;
   trackingCode: string | null;
+  routeId: mongoose.Types.ObjectId | null;
+  routeCode: string | null;
+  affectedDeliveryIds: mongoose.Types.ObjectId[];
+  estimatedDelayMinutes: number;
   type: IncidentCategory;
   severity: IncidentSeverity;
   description: string;
@@ -20,6 +24,7 @@ export interface IIncident extends Document {
   resolved: boolean;
   resolutionNotes?: string;
   resolvedAt: Date | null;
+  reportedBy?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,6 +41,27 @@ const incidentSchema = new Schema<IIncident>(
       trim: true,
       uppercase: true,
       default: null,
+    },
+    routeId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Route',
+      default: null,
+    },
+    routeCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+    affectedDeliveryIds: {
+      type: [Schema.Types.ObjectId],
+      ref: 'Delivery',
+      default: [],
+    },
+    estimatedDelayMinutes: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     type: {
       type: String,
@@ -75,6 +101,11 @@ const incidentSchema = new Schema<IIncident>(
     },
     resolvedAt: {
       type: Date,
+      default: null,
+    },
+    reportedBy: {
+      type: String,
+      trim: true,
       default: null,
     },
   },

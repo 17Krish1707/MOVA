@@ -5,12 +5,15 @@ import { mapDeliveryResponse, type RawDeliveryResponse } from './deliveryApi';
 export interface RawRouteStopResponse {
   deliveryId: string;
   sequence: number;
-  status: 'pending' | 'completed';
+  status: 'pending' | 'completed' | 'skipped';
   trackingCode: string;
   customerName: string;
   destinationAddress: string;
   destinationCity: string;
   completedAt?: string | null;
+  skipReason?: string | null;
+  skippedAt?: string | null;
+  skippedBy?: string | null;
 }
 
 export interface RawRouteResponse {
@@ -24,6 +27,8 @@ export interface RawRouteResponse {
   status: RouteStatus;
   startedAt?: string | null;
   completedAt?: string | null;
+  cancelledAt?: string | null;
+  cancellationReason?: string | null;
   createdAt?: string;
   updatedAt?: string;
   __v?: number;
@@ -53,9 +58,13 @@ export const mapRouteResponse = (raw: RawRouteResponse): Route => {
       destinationAddress: s.destinationAddress,
       destinationCity: s.destinationCity,
       completedAt: s.completedAt ?? null,
+      skipReason: s.skipReason ?? null,
+      skippedAt: s.skippedAt ?? null,
+      skippedBy: s.skippedBy ?? null,
     }));
 
   const completedStops = stops.filter((s) => s.status === 'completed').length;
+  const skippedStops = stops.filter((s) => s.status === 'skipped').length;
 
   return {
     id: raw._id,
@@ -67,9 +76,12 @@ export const mapRouteResponse = (raw: RawRouteResponse): Route => {
     stops,
     totalStops: stops.length,
     completedStops,
+    skippedStops,
     status: raw.status,
     startedAt: raw.startedAt ?? null,
     completedAt: raw.completedAt ?? null,
+    cancelledAt: raw.cancelledAt ?? null,
+    cancellationReason: raw.cancellationReason ?? null,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
   };
@@ -119,4 +131,28 @@ export async function completeRouteStop(
     route: mapRouteResponse(res.route),
     delivery: mapDeliveryResponse(res.delivery),
   };
+}
+
+export async function skipRouteStop(
+  id: string,
+  deliveryId: string,
+  reason?: string
+): Promise<CompleteRouteStopResponse> {
+  const res = await apiClient.patch<{
+    route: RawRouteResponse;
+    delivery: RawDeliveryResponse;
+  }>(`/api/routes/${id}/stops/${deliveryId}/skip`, reason ? { reason } : {});
+
+  return {
+    route: mapRouteResponse(res.route),
+    delivery: mapDeliveryResponse(res.delivery),
+  };
+}
+
+export async function cancelRoute(id: string, reason?: string): Promise<Route> {
+  const cancelledRaw = await apiClient.patch<RawRouteResponse>(
+    `/api/routes/${id}/cancel`,
+    reason ? { reason } : {}
+  );
+  return mapRouteResponse(cancelledRaw);
 }

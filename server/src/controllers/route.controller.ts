@@ -164,6 +164,9 @@ export const createRoute = catchAsync(
           destinationAddress: d.destinationAddress,
           destinationCity: d.destinationCity,
           completedAt: null,
+          skipReason: null,
+          skippedAt: null,
+          skippedBy: null,
         }));
 
         const route = new Route({
@@ -220,10 +223,20 @@ export const reorderRouteStops = catchAsync(
           );
         }
 
-        if (orderedDeliveryIds.length !== route.stops.length) {
+        const pendingStops = route.stops.filter((s) => s.status === 'pending');
+        const skippedStops = route.stops.filter((s) => s.status === 'skipped');
+
+        if (pendingStops.length === 0) {
+          throw new AppError(400, 'Cannot reorder a route with no pending stops.');
+        }
+
+        const isPendingOnlyReorder = orderedDeliveryIds.length === pendingStops.length;
+        const isFullReorder = orderedDeliveryIds.length === route.stops.length;
+
+        if (!isPendingOnlyReorder && !isFullReorder) {
           throw new AppError(
             400,
-            `Expected ${route.stops.length} delivery IDs for reorder, but received ${orderedDeliveryIds.length}.`
+            `Expected ${pendingStops.length} pending delivery ID(s) (or all ${route.stops.length} stop IDs) for reorder, but received ${orderedDeliveryIds.length}.`
           );
         }
 
@@ -231,25 +244,69 @@ export const reorderRouteStops = catchAsync(
           route.stops.map((stop) => [String(stop.deliveryId), stop])
         );
 
-        const reorderedStops: IRouteStop[] = orderedDeliveryIds.map((delId, index) => {
-          const existingStop = stopByDeliveryId.get(delId);
-          if (!existingStop) {
-            throw new AppError(
-              400,
-              `Delivery ID '${delId}' does not belong to route '${route.routeCode}'.`
-            );
-          }
-          return {
+        let reorderedStops: IRouteStop[];
+        if (isPendingOnlyReorder) {
+          const pendingById = new Map(pendingStops.map((s) => [String(s.deliveryId), s]));
+          const reorderedPending = orderedDeliveryIds.map((delId, index) => {
+            const existingStop = pendingById.get(delId);
+            if (!existingStop) {
+              throw new AppError(
+                400,
+                `Delivery ID '${delId}' is not a pending stop on route '${route.routeCode}'.`
+              );
+            }
+            return {
+              deliveryId: existingStop.deliveryId,
+              sequence: index + 1,
+              status: existingStop.status,
+              trackingCode: existingStop.trackingCode,
+              customerName: existingStop.customerName,
+              destinationAddress: existingStop.destinationAddress,
+              destinationCity: existingStop.destinationCity,
+              completedAt: existingStop.completedAt,
+              skipReason: existingStop.skipReason ?? null,
+              skippedAt: existingStop.skippedAt ?? null,
+              skippedBy: existingStop.skippedBy ?? null,
+            };
+          });
+          const renumberedSkipped = skippedStops.map((existingStop, idx) => ({
             deliveryId: existingStop.deliveryId,
-            sequence: index + 1,
+            sequence: reorderedPending.length + idx + 1,
             status: existingStop.status,
             trackingCode: existingStop.trackingCode,
             customerName: existingStop.customerName,
             destinationAddress: existingStop.destinationAddress,
             destinationCity: existingStop.destinationCity,
             completedAt: existingStop.completedAt,
-          };
-        });
+            skipReason: existingStop.skipReason ?? null,
+            skippedAt: existingStop.skippedAt ?? null,
+            skippedBy: existingStop.skippedBy ?? null,
+          }));
+          reorderedStops = [...reorderedPending, ...renumberedSkipped];
+        } else {
+          reorderedStops = orderedDeliveryIds.map((delId, index) => {
+            const existingStop = stopByDeliveryId.get(delId);
+            if (!existingStop) {
+              throw new AppError(
+                400,
+                `Delivery ID '${delId}' does not belong to route '${route.routeCode}'.`
+              );
+            }
+            return {
+              deliveryId: existingStop.deliveryId,
+              sequence: index + 1,
+              status: existingStop.status,
+              trackingCode: existingStop.trackingCode,
+              customerName: existingStop.customerName,
+              destinationAddress: existingStop.destinationAddress,
+              destinationCity: existingStop.destinationCity,
+              completedAt: existingStop.completedAt,
+              skipReason: existingStop.skipReason ?? null,
+              skippedAt: existingStop.skippedAt ?? null,
+              skippedBy: existingStop.skippedBy ?? null,
+            };
+          });
+        }
 
         const updatedRoute = await Route.findOneAndUpdate(
           { _id: route._id, status: 'planned' },
@@ -304,11 +361,12 @@ export const startRoute = catchAsync(
           );
         }
 
-        if (!route.stops || route.stops.length === 0) {
-          throw new AppError(400, 'Cannot start a route with no stops.');
+        const pendingStops = (route.stops || []).filter((s) => s.status === 'pending');
+        if (pendingStops.length === 0) {
+          throw new AppError(400, 'Cannot start a route with no pending stops.');
         }
 
-        const deliveryIds = route.stops.map((s) => s.deliveryId);
+        const deliveryIds = pendingStops.map((s) => s.deliveryId);
         const [driver, vehicle, deliveries] = await Promise.all([
           Driver.findById(route.driverId).session(session),
           Vehicle.findById(route.vehicleId).session(session),
@@ -329,14 +387,14 @@ export const startRoute = catchAsync(
         }
 
         if (deliveries.length !== deliveryIds.length) {
-          throw new AppError(409, 'One or more deliveries on this route no longer exist.');
+          throw new AppError(409, 'One or more pending deliveries on this route no longer exist.');
         }
 
         for (const delivery of deliveries) {
-          if (delivery.status !== 'in_transit') {
+          if (delivery.status !== 'in_transit' && delivery.status !== 'delayed') {
             throw new AppError(
               409,
-              `Delivery '${delivery.trackingCode}' is '${delivery.status}' instead of 'in_transit'.`
+              `Delivery '${delivery.trackingCode}' is '${delivery.status}' instead of 'in_transit' or 'delayed'.`
             );
           }
           if (
@@ -417,10 +475,20 @@ export const completeRouteStop = catchAsync(
           );
         }
 
-        if (targetStop.status === 'completed') {
+        if (targetStop.status !== 'pending') {
           throw new AppError(
             400,
-            `Stop for '${targetStop.trackingCode}' is already completed.`
+            `Stop for '${targetStop.trackingCode}' is '${targetStop.status}' and cannot be completed.`
+          );
+        }
+
+        const earlierPendingStop = route.stops.find(
+          (s) => s.sequence < targetStop.sequence && s.status === 'pending'
+        );
+        if (earlierPendingStop) {
+          throw new AppError(
+            409,
+            `Stop #${targetStop.sequence} ('${targetStop.trackingCode}') cannot be completed before earlier pending stop #${earlierPendingStop.sequence} ('${earlierPendingStop.trackingCode}'). Skip the earlier stop first if needed.`
           );
         }
 
@@ -457,6 +525,8 @@ export const completeRouteStop = catchAsync(
               status: 'delivered',
               deliveredAt: delivery.deliveredAt ?? completedAtNow,
               completedByDriver: delivery.driverId ?? route.driverId,
+              incidentDelayMinutes: 0,
+              activeIncidentIds: [],
             },
           },
           { returnDocument: 'after', session }
@@ -469,16 +539,20 @@ export const completeRouteStop = catchAsync(
           );
         }
 
+        const now = new Date();
+        const allOtherStopsResolved = route.stops.every(
+          (s) =>
+            String(s.deliveryId) === deliveryId ||
+            s.status === 'completed' ||
+            s.status === 'skipped'
+        );
+
         await releaseAssignedResourcesIfUnused(
           updatedDelivery.driverId,
           updatedDelivery.vehicleId,
           updatedDelivery._id,
-          session
-        );
-
-        const now = new Date();
-        const allOtherStopsCompleted = route.stops.every(
-          (s) => String(s.deliveryId) === deliveryId || s.status === 'completed'
+          session,
+          allOtherStopsResolved ? (route._id as mongoose.Types.ObjectId) : null
         );
 
         const deliveryObjId = new mongoose.Types.ObjectId(String(deliveryId));
@@ -497,7 +571,7 @@ export const completeRouteStop = catchAsync(
             $set: {
               'stops.$.status': 'completed',
               'stops.$.completedAt': now,
-              ...(allOtherStopsCompleted
+              ...(allOtherStopsResolved
                 ? { status: 'completed', completedAt: now }
                 : {}),
             },
@@ -523,5 +597,250 @@ export const completeRouteStop = catchAsync(
       route: updatedRouteResult,
       delivery: updatedDeliveryResult,
     });
+  }
+);
+
+/**
+ * @desc    Skip a pending stop on a planned or in-progress route (unassigns the delivery unless terminal, closes route if no pending stops remain)
+ * @route   PATCH /api/routes/:id/stops/:deliveryId/skip
+ * @access  Admin, Dispatcher, Demo
+ */
+export const skipRouteStop = catchAsync(
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { id, deliveryId } = req.params;
+    const reason = (req.body?.reason as string | undefined)?.trim() || 'Skipped by dispatcher';
+    const actor = req.user?.email ?? 'dispatcher';
+
+    if (!mongoose.isValidObjectId(id)) {
+      return next(new AppError(400, `Invalid route ID format: '${id}'`));
+    }
+    if (!mongoose.isValidObjectId(deliveryId)) {
+      return next(new AppError(400, `Invalid delivery ID format: '${deliveryId}'`));
+    }
+
+    const session = await mongoose.startSession();
+    let updatedRouteResult: IRoute | null = null;
+    let updatedDeliveryResult: InstanceType<typeof Delivery> | null = null;
+
+    try {
+      await session.withTransaction(async () => {
+        const route = await Route.findById(id).session(session);
+        if (!route) {
+          throw new AppError(404, `Route with ID '${id}' not found`);
+        }
+
+        if (route.status !== 'planned' && route.status !== 'in_progress') {
+          throw new AppError(
+            400,
+            `Stops can only be skipped on 'planned' or 'in_progress' routes (current status: '${route.status}').`
+          );
+        }
+
+        const targetStop = route.stops.find((s) => String(s.deliveryId) === deliveryId);
+        if (!targetStop) {
+          throw new AppError(404, `Delivery '${deliveryId}' does not belong to route '${route.routeCode}'.`);
+        }
+
+        if (targetStop.status !== 'pending') {
+          throw new AppError(
+            400,
+            `Stop for '${targetStop.trackingCode}' is already '${targetStop.status}' and cannot be skipped.`
+          );
+        }
+
+        const delivery = await Delivery.findById(deliveryId).session(session);
+        if (delivery && delivery.status !== 'delivered' && delivery.status !== 'cancelled') {
+          const nextStatus = (delivery.incidentDelayMinutes ?? 0) > 0 ? 'delayed' : 'pending';
+          updatedDeliveryResult = await Delivery.findByIdAndUpdate(
+            delivery._id,
+            {
+              $set: {
+                driverId: null,
+                driverName: null,
+                vehicleId: null,
+                vehiclePlate: null,
+                status: nextStatus,
+              },
+            },
+            { returnDocument: 'after', session }
+          );
+        } else {
+          updatedDeliveryResult = delivery;
+        }
+
+        const now = new Date();
+        const allOtherResolved = route.stops.every(
+          (s) =>
+            String(s.deliveryId) === deliveryId ||
+            s.status === 'completed' ||
+            s.status === 'skipped'
+        );
+        const anyCompleted = route.stops.some((s) => s.status === 'completed');
+
+        const routeSet: Record<string, unknown> = {
+          'stops.$.status': 'skipped',
+          'stops.$.skipReason': reason,
+          'stops.$.skippedAt': now,
+          'stops.$.skippedBy': actor,
+        };
+
+        if (allOtherResolved) {
+          if (anyCompleted) {
+            routeSet.status = 'completed';
+            routeSet.completedAt = now;
+          } else {
+            routeSet.status = 'cancelled';
+            routeSet.cancelledAt = now;
+            routeSet.cancellationReason = reason;
+          }
+        }
+
+        const deliveryObjId = new mongoose.Types.ObjectId(String(deliveryId));
+        const updatedRoute = await Route.findOneAndUpdate(
+          {
+            _id: route._id,
+            status: { $in: ['planned', 'in_progress'] },
+            stops: { $elemMatch: { deliveryId: deliveryObjId, status: 'pending' } },
+          },
+          { $set: routeSet },
+          { returnDocument: 'after', session }
+        );
+
+        if (!updatedRoute) {
+          throw new AppError(409, `Stop for '${targetStop.trackingCode}' was modified concurrently.`);
+        }
+
+        await releaseAssignedResourcesIfUnused(
+          route.driverId,
+          route.vehicleId,
+          String(deliveryId),
+          session,
+          allOtherResolved ? (route._id as mongoose.Types.ObjectId) : null
+        );
+
+        updatedRouteResult = sortRouteStops(updatedRoute);
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    res.status(200).json({
+      route: updatedRouteResult,
+      delivery: updatedDeliveryResult,
+    });
+  }
+);
+
+/**
+ * @desc    Cancel a planned or in-progress route, mark pending stops skipped, unassign non-terminal deliveries, and release resources
+ * @route   PATCH /api/routes/:id/cancel
+ * @access  Admin, Dispatcher, Demo
+ */
+export const cancelRoute = catchAsync(
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    const { id } = req.params;
+    const reason = (req.body?.reason as string | undefined)?.trim() || 'Cancelled by dispatcher';
+    const actor = req.user?.email ?? 'dispatcher';
+
+    if (!mongoose.isValidObjectId(id)) {
+      return next(new AppError(400, `Invalid route ID format: '${id}'`));
+    }
+
+    const session = await mongoose.startSession();
+    let cancelledRouteResult: IRoute | null = null;
+
+    try {
+      await session.withTransaction(async () => {
+        const route = await Route.findById(id).session(session);
+        if (!route) {
+          throw new AppError(404, `Route with ID '${id}' not found`);
+        }
+
+        if (route.status !== 'planned' && route.status !== 'in_progress') {
+          throw new AppError(
+            400,
+            `Only 'planned' or 'in_progress' routes can be cancelled (current status: '${route.status}').`
+          );
+        }
+
+        const now = new Date();
+        const pendingDeliveryIds = route.stops
+          .filter((s) => s.status === 'pending')
+          .map((s) => s.deliveryId);
+
+        if (pendingDeliveryIds.length > 0) {
+          const pendingDeliveries = await Delivery.find({
+            _id: { $in: pendingDeliveryIds },
+            status: { $nin: ['delivered', 'cancelled'] },
+          }).session(session);
+
+          for (const d of pendingDeliveries) {
+            const nextStatus = (d.incidentDelayMinutes ?? 0) > 0 ? 'delayed' : 'pending';
+            await Delivery.findByIdAndUpdate(
+              d._id,
+              {
+                $set: {
+                  driverId: null,
+                  driverName: null,
+                  vehicleId: null,
+                  vehiclePlate: null,
+                  status: nextStatus,
+                },
+              },
+              { session }
+            );
+          }
+        }
+
+        const updatedStops: IRouteStop[] = route.stops.map((s) =>
+          s.status === 'pending'
+            ? {
+                deliveryId: s.deliveryId,
+                sequence: s.sequence,
+                status: 'skipped',
+                trackingCode: s.trackingCode,
+                customerName: s.customerName,
+                destinationAddress: s.destinationAddress,
+                destinationCity: s.destinationCity,
+                completedAt: s.completedAt,
+                skipReason: reason,
+                skippedAt: now,
+                skippedBy: actor,
+              }
+            : s
+        );
+
+        const cancelledRoute = await Route.findOneAndUpdate(
+          { _id: route._id, status: { $in: ['planned', 'in_progress'] } },
+          {
+            $set: {
+              stops: updatedStops,
+              status: 'cancelled',
+              cancelledAt: now,
+              cancellationReason: reason,
+            },
+          },
+          { returnDocument: 'after', session }
+        );
+
+        if (!cancelledRoute) {
+          throw new AppError(409, `Route '${route.routeCode}' was modified concurrently.`);
+        }
+
+        await releaseAssignedResourcesIfUnused(
+          route.driverId,
+          route.vehicleId,
+          null,
+          session,
+          route._id as mongoose.Types.ObjectId
+        );
+
+        cancelledRouteResult = sortRouteStops(cancelledRoute);
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    res.status(200).json(cancelledRouteResult);
   }
 );

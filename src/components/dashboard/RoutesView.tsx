@@ -41,6 +41,10 @@ const STATUS_BADGE: Record<
     label: 'Completed',
     classes: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
   },
+  cancelled: {
+    label: 'Cancelled',
+    classes: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+  },
 };
 
 export const RoutesView: React.FC<RoutesViewProps> = ({
@@ -60,6 +64,7 @@ export const RoutesView: React.FC<RoutesViewProps> = ({
       planned: routes.filter((r) => r.status === 'planned').length,
       in_progress: routes.filter((r) => r.status === 'in_progress').length,
       completed: routes.filter((r) => r.status === 'completed').length,
+      cancelled: routes.filter((r) => r.status === 'cancelled').length,
     }),
     [routes]
   );
@@ -70,6 +75,7 @@ export const RoutesView: React.FC<RoutesViewProps> = ({
       { id: 'planned', label: 'Planned', count: counts.planned },
       { id: 'in_progress', label: 'In Progress', count: counts.in_progress },
       { id: 'completed', label: 'Completed', count: counts.completed },
+      { id: 'cancelled', label: 'Cancelled', count: counts.cancelled },
     ],
     [counts]
   );

@@ -10,6 +10,10 @@ export interface RawIncidentResponse {
   _id: string;
   deliveryId?: string | null;
   trackingCode?: string | null;
+  routeId?: string | null;
+  routeCode?: string | null;
+  affectedDeliveryIds?: string[];
+  estimatedDelayMinutes?: number;
   type: IncidentCategory;
   severity: IncidentSeverity;
   description: string;
@@ -17,6 +21,7 @@ export interface RawIncidentResponse {
   resolved: boolean;
   resolutionNotes?: string;
   resolvedAt?: string | null;
+  reportedBy?: string | null;
   createdAt?: string;
   updatedAt?: string;
   __v?: number;
@@ -24,6 +29,8 @@ export interface RawIncidentResponse {
 
 export interface CreateIncidentInput {
   deliveryId?: string | null;
+  routeId?: string | null;
+  estimatedDelayMinutes?: number;
   type: IncidentCategory;
   severity: IncidentSeverity;
   description: string;
@@ -51,6 +58,10 @@ export const mapIncidentResponse = (raw: RawIncidentResponse): Incident => ({
   id: raw._id,
   deliveryId: raw.deliveryId ?? null,
   trackingCode: raw.trackingCode ?? null,
+  routeId: raw.routeId ?? null,
+  routeCode: raw.routeCode ?? null,
+  affectedDeliveryIds: (raw.affectedDeliveryIds ?? []).map(String),
+  estimatedDelayMinutes: raw.estimatedDelayMinutes ?? 0,
   type: raw.type,
   severity: raw.severity,
   description: raw.description,
@@ -59,6 +70,7 @@ export const mapIncidentResponse = (raw: RawIncidentResponse): Incident => ({
   timestamp: formatIncidentTimestamp(raw.createdAt),
   resolutionNotes: raw.resolutionNotes,
   resolvedAt: raw.resolvedAt ?? null,
+  reportedBy: raw.reportedBy ?? null,
   createdAt: raw.createdAt,
   updatedAt: raw.updatedAt,
 });

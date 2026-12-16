@@ -6,6 +6,8 @@ import {
   reorderRouteStops,
   startRoute,
   completeRouteStop,
+  skipRouteStop,
+  cancelRoute,
 } from '../controllers/route.controller';
 import { validate } from '../middleware';
 import { denyViewerMutations, requireAuth, requireCsrf, requireRole } from '../middleware/auth';
@@ -14,6 +16,8 @@ import {
   reorderRouteStopsSchema,
   routeParamsSchema,
   completeRouteStopParamsSchema,
+  skipRouteStopSchema,
+  cancelRouteSchema,
 } from '../schemas';
 
 const router = Router();
@@ -50,6 +54,20 @@ router.patch(
   requireRole('admin', 'dispatcher', 'demo'),
   validate({ params: completeRouteStopParamsSchema }),
   completeRouteStop
+);
+
+router.patch(
+  '/:id/stops/:deliveryId/skip',
+  requireRole('admin', 'dispatcher', 'demo'),
+  validate({ params: completeRouteStopParamsSchema, body: skipRouteStopSchema }),
+  skipRouteStop
+);
+
+router.patch(
+  '/:id/cancel',
+  requireRole('admin', 'dispatcher', 'demo'),
+  validate({ params: routeParamsSchema, body: cancelRouteSchema }),
+  cancelRoute
 );
 
 export default router;

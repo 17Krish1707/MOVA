@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
-import { Delivery } from '../models/delivery.model';
-import { Driver, type IDriver } from '../models/driver.model';
-import { Vehicle, type IVehicle } from '../models/vehicle.model';
+import { Delivery, type IDelivery } from '../models/delivery.model';
+import type { IDriver } from '../models/driver.model';
+import type { IVehicle } from '../models/vehicle.model';
 import { Route } from '../models/route.model';
 import {
   AppError,
@@ -12,6 +12,7 @@ import {
   isTerminalDeliveryStatus,
   claimDispatchResources,
   releaseAssignedResourcesIfUnused,
+  recalculateDeliveriesEta,
 } from '../utils';
 
 const isTerminalStatus = isTerminalDeliveryStatus;
@@ -205,6 +206,9 @@ export const createDelivery = catchAsync(
       const newDelivery = new Delivery({
         ...req.body,
         trackingCode: normalizedCode,
+        originalEta: new Date(req.body.eta),
+        incidentDelayMinutes: 0,
+        activeIncidentIds: [],
       });
       const savedDelivery = await newDelivery.save();
       res.status(201).json(savedDelivery);
@@ -357,7 +361,8 @@ export const updateDelivery = catchAsync(
       }
 
       const session = await mongoose.startSession();
-      let updatedDeliveryResult: InstanceType<typeof Delivery> | null = null;
+      let updatedDeliveryResult: IDelivery | null = null;
+      const actor = req.user?.email ?? 'dispatcher';
 
       try {
         await session.withTransaction(async () => {
@@ -373,13 +378,56 @@ export const updateDelivery = catchAsync(
             );
           }
 
+          const hasAssignment = Boolean(existingDelivery.driverId || existingDelivery.vehicleId);
+          const activeRoute = await Route.findOne({
+            status: { $in: ['planned', 'in_progress'] },
+            'stops.deliveryId': existingDelivery._id,
+          }).session(session);
+
+          if (req.body.status === 'pending' && hasAssignment) {
+            throw new AppError(
+              400,
+              "Cannot revert an assigned delivery to 'pending' via PATCH. Use POST /api/deliveries/:id/unassign."
+            );
+          }
+
+          if (req.body.status === 'delivered') {
+            if (activeRoute) {
+              throw new AppError(
+                409,
+                `Delivery '${existingDelivery.trackingCode}' belongs to ${activeRoute.status} route '${activeRoute.routeCode}'. Complete its route stop instead.`
+              );
+            }
+            if (!hasAssignment) {
+              throw new AppError(
+                400,
+                `Delivery '${existingDelivery.trackingCode}' cannot be marked 'delivered' without an assigned driver and vehicle.`
+              );
+            }
+          }
+
           const updateFields: Record<string, unknown> = { ...req.body };
+          const baselineEta = existingDelivery.originalEta ?? existingDelivery.eta;
+
+          if (req.body.eta !== undefined) {
+            updateFields.originalEta = new Date(req.body.eta);
+          } else if (!existingDelivery.originalEta) {
+            updateFields.originalEta = baselineEta;
+          }
+
           if (req.body.status === 'delivered') {
             updateFields.deliveredAt = existingDelivery.deliveredAt ?? new Date();
             updateFields.completedByDriver = existingDelivery.driverId ?? null;
+            updateFields.incidentDelayMinutes = 0;
+            updateFields.activeIncidentIds = [];
+          } else if (req.body.status === 'cancelled') {
+            updateFields.incidentDelayMinutes = 0;
+            updateFields.activeIncidentIds = [];
+            updateFields.eta = baselineEta;
+            updateFields.originalEta = baselineEta;
           }
 
-          const updatedDelivery = await Delivery.findOneAndUpdate(
+          const updatedDeliveryDoc = await Delivery.findOneAndUpdate(
             {
               _id: id,
               status: { $nin: TERMINAL_DELIVERY_STATUSES },
@@ -392,23 +440,93 @@ export const updateDelivery = catchAsync(
             }
           );
 
-          if (!updatedDelivery) {
+          if (!updatedDeliveryDoc) {
             throw new AppError(
               409,
               'Delivery was transitioned to a terminal state concurrently and cannot be modified.'
             );
           }
 
-          if (isTerminalStatus(updatedDelivery.status)) {
+          let finalDelivery: IDelivery = updatedDeliveryDoc;
+
+          // Re-apply active incident delay if baseline ETA was edited on a non-terminal delivery
+          if (req.body.eta !== undefined && !isTerminalStatus(finalDelivery.status)) {
+            const [recalculated] = await recalculateDeliveriesEta([finalDelivery._id as mongoose.Types.ObjectId], session);
+            if (recalculated) {
+              finalDelivery = recalculated;
+            }
+          }
+
+          // If cancelled while on an active route, mark its stop as skipped and recalculate route status
+          let closedRouteId: mongoose.Types.ObjectId | null = null;
+          if (finalDelivery.status === 'cancelled' && activeRoute) {
+            const now = new Date();
+            const targetStop = activeRoute.stops.find(
+              (s) => String(s.deliveryId) === String(existingDelivery._id)
+            );
+            if (targetStop && targetStop.status === 'pending') {
+              const allOtherResolved = activeRoute.stops.every(
+                (s) =>
+                  String(s.deliveryId) === String(existingDelivery._id) ||
+                  s.status === 'completed' ||
+                  s.status === 'skipped'
+              );
+              const anyCompleted = activeRoute.stops.some((s) => s.status === 'completed');
+
+              const routeStatusSet: Record<string, unknown> = {
+                'stops.$.status': 'skipped',
+                'stops.$.skipReason': 'Delivery cancelled',
+                'stops.$.skippedAt': now,
+                'stops.$.skippedBy': actor,
+              };
+
+              if (allOtherResolved) {
+                if (anyCompleted) {
+                  routeStatusSet.status = 'completed';
+                  routeStatusSet.completedAt = now;
+                } else {
+                  routeStatusSet.status = 'cancelled';
+                  routeStatusSet.cancelledAt = now;
+                  routeStatusSet.cancellationReason = 'All stops cancelled';
+                }
+                closedRouteId = activeRoute._id as mongoose.Types.ObjectId;
+              }
+
+              const updatedRoute = await Route.findOneAndUpdate(
+                {
+                  _id: activeRoute._id,
+                  status: { $in: ['planned', 'in_progress'] },
+                  stops: {
+                    $elemMatch: {
+                      deliveryId: existingDelivery._id,
+                      status: 'pending',
+                    },
+                  },
+                },
+                { $set: routeStatusSet },
+                { returnDocument: 'after', session }
+              );
+
+              if (!updatedRoute) {
+                throw new AppError(
+                  409,
+                  `Route '${activeRoute.routeCode}' stop was updated concurrently.`
+                );
+              }
+            }
+          }
+
+          if (isTerminalStatus(finalDelivery.status)) {
             await releaseAssignedResourcesIfUnused(
-              updatedDelivery.driverId,
-              updatedDelivery.vehicleId,
-              updatedDelivery._id,
-              session
+              finalDelivery.driverId,
+              finalDelivery.vehicleId,
+              finalDelivery._id as mongoose.Types.ObjectId,
+              session,
+              closedRouteId
             );
           }
 
-          updatedDeliveryResult = updatedDelivery;
+          updatedDeliveryResult = finalDelivery;
         });
       } finally {
         await session.endSession();

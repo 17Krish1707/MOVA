@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { Delivery, DeliveryStatus } from '../../types/dashboard';
+import type { Delivery, DeliveryStatus, Incident } from '../../types/dashboard';
 import { Badge } from '../common/Badge';
 import { DrawerShell } from '../common/DrawerShell';
 import {
@@ -18,6 +18,7 @@ import {
 
 interface DeliveryDetailsModalProps {
   delivery: Delivery | null;
+  incidents?: Incident[];
   onClose: () => void;
   onEdit: (delivery: Delivery) => void;
   onDelete: (delivery: Delivery) => void;
@@ -29,6 +30,7 @@ interface DeliveryDetailsModalProps {
 
 export const DeliveryDetailsModal: React.FC<DeliveryDetailsModalProps> = ({
   delivery,
+  incidents = [],
   onClose,
   onEdit,
   onDelete,
@@ -206,12 +208,37 @@ export const DeliveryDetailsModal: React.FC<DeliveryDetailsModalProps> = ({
         </div>
         <div>
           <span className="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">
-            Estimated Arrival
+            {(delivery.incidentDelayMinutes ?? 0) > 0 && !isTerminal
+              ? 'Adjusted ETA (Dispatcher Estimate)'
+              : 'Estimated Arrival'}
           </span>
           <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-slate-200 tabular-nums">
             <Clock className="w-3.5 h-3.5 text-sky-400" />
             <span>{formatDate(delivery.eta)}</span>
           </div>
+          {(delivery.incidentDelayMinutes ?? 0) > 0 && !isTerminal && (
+            <div className="mt-1.5 space-y-1 text-[11px]">
+              {delivery.originalEta && (
+                <div className="text-slate-400 font-mono">
+                  Baseline: {formatDate(delivery.originalEta)}
+                </div>
+              )}
+              <div className="inline-flex items-center rounded bg-amber-500/15 border border-amber-500/25 px-1.5 py-0.5 font-mono font-semibold text-amber-300">
+                +{delivery.incidentDelayMinutes} min incident delay
+              </div>
+              {incidents
+                .filter(
+                  (inc) =>
+                    !inc.resolved &&
+                    (delivery.activeIncidentIds ?? []).includes(inc.id)
+                )
+                .map((inc) => (
+                  <div key={inc.id} className="text-amber-200/80 truncate">
+                    • {inc.type} (+{inc.estimatedDelayMinutes ?? 0}m)
+                  </div>
+                ))}
+            </div>
+          )}
         </div>
       </div>
 

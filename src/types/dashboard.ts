@@ -16,6 +16,9 @@ export interface Delivery {
   status: DeliveryStatus;
   priority: PriorityLevel;
   eta: string;
+  originalEta?: string | null;
+  incidentDelayMinutes?: number;
+  activeIncidentIds?: string[];
   packagesCount: number;
   weightKg: number;
   createdAt: string;
@@ -58,9 +61,9 @@ export interface Vehicle {
   updatedAt?: string;
 }
 
-export type RouteStatus = 'planned' | 'in_progress' | 'completed';
+export type RouteStatus = 'planned' | 'in_progress' | 'completed' | 'cancelled';
 
-export type RouteStopStatus = 'pending' | 'completed';
+export type RouteStopStatus = 'pending' | 'completed' | 'skipped';
 
 export interface RouteStop {
   deliveryId: string;
@@ -71,6 +74,9 @@ export interface RouteStop {
   destinationAddress: string;
   destinationCity: string;
   completedAt?: string | null;
+  skipReason?: string | null;
+  skippedAt?: string | null;
+  skippedBy?: string | null;
 }
 
 export interface Route {
@@ -83,9 +89,12 @@ export interface Route {
   stops: RouteStop[];
   totalStops: number;
   completedStops: number;
+  skippedStops?: number;
   status: RouteStatus;
   startedAt?: string | null;
   completedAt?: string | null;
+  cancelledAt?: string | null;
+  cancellationReason?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -104,6 +113,10 @@ export interface Incident {
   id: string;
   deliveryId: string | null;
   trackingCode: string | null;
+  routeId?: string | null;
+  routeCode?: string | null;
+  affectedDeliveryIds?: string[];
+  estimatedDelayMinutes?: number;
   type: IncidentCategory;
   severity: IncidentSeverity;
   description: string;
@@ -112,6 +125,7 @@ export interface Incident {
   timestamp: string;
   resolutionNotes?: string;
   resolvedAt?: string | null;
+  reportedBy?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }

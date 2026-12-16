@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import { Delivery } from '../models/delivery.model';
 import { Driver } from '../models/driver.model';
-import { AppError, catchAsync } from '../utils';
+import { AppError, catchAsync, hasActiveAssignmentsForDriver } from '../utils';
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 
@@ -165,6 +165,33 @@ export const updateDriver = catchAsync(
       return next(new AppError(400, "Inactive drivers must have status 'offline'."));
     }
 
+    const isAssigned = await hasActiveAssignmentsForDriver(String(id));
+    if (isAssigned) {
+      if (nextIsActive === false) {
+        return next(
+          new AppError(
+            409,
+            `Cannot deactivate driver '${existingDriver.name}' while assigned to active deliveries or routes.`
+          )
+        );
+      }
+      if (nextStatus !== 'on_delivery') {
+        return next(
+          new AppError(
+            409,
+            `Driver '${existingDriver.name}' cannot change status to '${nextStatus}' while assigned to active deliveries or routes.`
+          )
+        );
+      }
+    } else if (updatePayload.status === 'on_delivery') {
+      return next(
+        new AppError(
+          409,
+          "Driver status 'on_delivery' is managed by dispatch and route assignment."
+        )
+      );
+    }
+
     if (updatePayload.phone !== undefined) {
       const normalizedPhone = updatePayload.phone.toString().trim();
       const existingWithPhone = await Driver.findOne({
@@ -212,6 +239,16 @@ export const deactivateDriver = catchAsync(
 
     if (!mongoose.isValidObjectId(id)) {
       return next(new AppError(400, `Invalid driver ID format: '${id}'`));
+    }
+
+    const isAssigned = await hasActiveAssignmentsForDriver(String(id));
+    if (isAssigned) {
+      return next(
+        new AppError(
+          409,
+          'Cannot deactivate driver while assigned to active deliveries or routes. Complete or unassign active work first.'
+        )
+      );
     }
 
     const deactivatedDriver = await Driver.findByIdAndUpdate(

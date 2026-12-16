@@ -59,6 +59,20 @@ export const getOperationalAnalytics = catchAsync(
                     total: { $sum: 1 },
                     totalPackages: { $sum: { $ifNull: ['$packagesCount', 0] } },
                     totalWeightKg: { $sum: { $ifNull: ['$weightKg', 0] } },
+                    incidentDelayedDeliveries: {
+                      $sum: {
+                        $cond: [
+                          {
+                            $and: [
+                              { $gt: [{ $ifNull: ['$incidentDelayMinutes', 0] }, 0] },
+                              { $not: [{ $in: ['$status', ['delivered', 'cancelled']] }] },
+                            ],
+                          },
+                          1,
+                          0,
+                        ],
+                      },
+                    },
                   },
                 },
               ],
@@ -80,10 +94,15 @@ export const getOperationalAnalytics = catchAsync(
                 { $sort: { _id: 1 } },
               ],
               topDrivers: [
-                { $match: { status: 'delivered', driverId: { $ne: null } } },
+                {
+                  $match: {
+                    status: 'delivered',
+                    $or: [{ completedByDriver: { $ne: null } }, { driverId: { $ne: null } }],
+                  },
+                },
                 {
                   $group: {
-                    _id: '$driverId',
+                    _id: { $ifNull: ['$completedByDriver', '$driverId'] },
                     driverName: { $last: '$driverName' },
                     deliveredCount: { $sum: 1 },
                   },
@@ -178,6 +197,17 @@ export const getOperationalAnalytics = catchAsync(
                         },
                       },
                     },
+                    skippedStops: {
+                      $sum: {
+                        $size: {
+                          $filter: {
+                            input: { $ifNull: ['$stops', []] },
+                            as: 'stop',
+                            cond: { $eq: ['$$stop.status', 'skipped'] },
+                          },
+                        },
+                      },
+                    },
                   },
                 },
               ],
@@ -215,6 +245,15 @@ export const getOperationalAnalytics = catchAsync(
                     },
                     resolved: {
                       $sum: { $cond: [{ $eq: ['$status', 'resolved'] }, 1, 0] },
+                    },
+                    openDelayMinutes: {
+                      $sum: {
+                        $cond: [
+                          { $eq: ['$status', 'open'] },
+                          { $ifNull: ['$estimatedDelayMinutes', 0] },
+                          0,
+                        ],
+                      },
                     },
                   },
                 },
@@ -353,6 +392,7 @@ export const getOperationalAnalytics = catchAsync(
       planned: 0,
       in_progress: 0,
       completed: 0,
+      cancelled: 0,
     };
     for (const row of (rt.byStatus || []) as CountGroupRow[]) {
       if (row._id in routesByStatus) {
@@ -363,10 +403,13 @@ export const getOperationalAnalytics = catchAsync(
       totalRoutes: 0,
       totalStops: 0,
       completedStops: 0,
+      skippedStops: 0,
     };
+    const skippedStops = stopsSummary.skippedStops || 0;
+    const eligibleStops = Math.max(0, (stopsSummary.totalStops || 0) - skippedStops);
     const stopCompletionRate =
-      stopsSummary.totalStops > 0
-        ? Math.round((stopsSummary.completedStops / stopsSummary.totalStops) * 100)
+      eligibleStops > 0
+        ? Math.round((stopsSummary.completedStops / eligibleStops) * 100)
         : 0;
     const avgRouteMs = rt.durationSummary?.[0]?.avgMs ?? null;
     const avgDurationMinutes =
@@ -420,6 +463,7 @@ export const getOperationalAnalytics = catchAsync(
         completionRate,
         totalPackages: delivSummary.totalPackages || 0,
         totalWeightKg: Math.round((delivSummary.totalWeightKg || 0) * 100) / 100,
+        incidentDelayedCount: delivSummary.incidentDelayedDeliveries || 0,
         dailyVolume,
       },
       fleet: {
@@ -444,6 +488,8 @@ export const getOperationalAnalytics = catchAsync(
         byStatus: routesByStatus,
         totalStops: stopsSummary.totalStops,
         completedStops: stopsSummary.completedStops,
+        skippedStops,
+        eligibleStops,
         stopCompletionRate,
         avgDurationMinutes,
       },
@@ -451,6 +497,7 @@ export const getOperationalAnalytics = catchAsync(
         total: incSummary.total,
         open: incSummary.open,
         resolved: incSummary.resolved,
+        openDelayMinutes: incSummary.openDelayMinutes || 0,
         resolutionRate,
         bySeverity,
         byCategory,

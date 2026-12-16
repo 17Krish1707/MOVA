@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import { Vehicle } from '../models/vehicle.model';
-import { AppError, catchAsync } from '../utils';
+import { AppError, catchAsync, hasActiveAssignmentsForVehicle } from '../utils';
 
 /**
  * @desc    Get all vehicles (newest first)
@@ -89,12 +89,6 @@ export const updateVehicle = catchAsync(
 
     if (updatePayload.isActive === false && updatePayload.status === undefined) {
       updatePayload.status = 'idle';
-    } else if (
-      updatePayload.isActive === true &&
-      updatePayload.status === undefined &&
-      existingVehicle.status === 'idle'
-    ) {
-      updatePayload.status = 'active';
     }
 
     const nextIsActive = updatePayload.isActive ?? existingVehicle.isActive;
@@ -102,6 +96,33 @@ export const updateVehicle = catchAsync(
 
     if (!nextIsActive && nextStatus === 'active') {
       return next(new AppError(400, "Inactive vehicles cannot have status 'active'."));
+    }
+
+    const isAssigned = await hasActiveAssignmentsForVehicle(String(id));
+    if (isAssigned) {
+      if (nextIsActive === false) {
+        return next(
+          new AppError(
+            409,
+            `Cannot deactivate vehicle '${existingVehicle.plateNumber}' while assigned to active deliveries or routes.`
+          )
+        );
+      }
+      if (nextStatus !== 'active') {
+        return next(
+          new AppError(
+            409,
+            `Vehicle '${existingVehicle.plateNumber}' cannot change status to '${nextStatus}' while assigned to active deliveries or routes.`
+          )
+        );
+      }
+    } else if (updatePayload.status === 'active') {
+      return next(
+        new AppError(
+          409,
+          "Vehicle status 'active' is managed by dispatch and route assignment."
+        )
+      );
     }
 
     if (updatePayload.plateNumber !== undefined) {
@@ -147,6 +168,16 @@ export const deactivateVehicle = catchAsync(
 
     if (!mongoose.isValidObjectId(id)) {
       return next(new AppError(400, `Invalid vehicle ID format: '${id}'`));
+    }
+
+    const isAssigned = await hasActiveAssignmentsForVehicle(String(id));
+    if (isAssigned) {
+      return next(
+        new AppError(
+          409,
+          'Cannot deactivate vehicle while assigned to active deliveries or routes. Complete or unassign active work first.'
+        )
+      );
     }
 
     const deactivatedVehicle = await Vehicle.findByIdAndUpdate(

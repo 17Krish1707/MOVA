@@ -2,13 +2,73 @@ import mongoose from 'mongoose';
 import { Delivery } from '../models/delivery.model';
 import { Driver, type IDriver } from '../models/driver.model';
 import { Vehicle, type IVehicle } from '../models/vehicle.model';
+import { Route } from '../models/route.model';
 import { AppError } from './appError';
 
 export const ACTIVE_DELIVERY_STATUSES = ['pending', 'in_transit', 'delayed'] as const;
+export const ACTIVE_ROUTE_STATUSES = ['planned', 'in_progress'] as const;
 export const TERMINAL_DELIVERY_STATUSES = ['delivered', 'cancelled'] as const;
 
 export const isTerminalDeliveryStatus = (status: string): boolean =>
   (TERMINAL_DELIVERY_STATUSES as readonly string[]).includes(status);
+
+export const hasActiveAssignmentsForDriver = async (
+  driverId: mongoose.Types.ObjectId | string,
+  session?: mongoose.ClientSession | null,
+  options?: { excludeDeliveryId?: mongoose.Types.ObjectId | string; excludeRouteId?: mongoose.Types.ObjectId | string }
+): Promise<boolean> => {
+  const driverObjId = new mongoose.Types.ObjectId(String(driverId));
+  const deliveryFilter: Record<string, unknown> = {
+    driverId: driverObjId,
+    status: { $in: ACTIVE_DELIVERY_STATUSES },
+  };
+  if (options?.excludeDeliveryId) {
+    deliveryFilter._id = { $ne: new mongoose.Types.ObjectId(String(options.excludeDeliveryId)) };
+  }
+
+  const routeFilter: Record<string, unknown> = {
+    driverId: driverObjId,
+    status: { $in: ACTIVE_ROUTE_STATUSES },
+  };
+  if (options?.excludeRouteId) {
+    routeFilter._id = { $ne: new mongoose.Types.ObjectId(String(options.excludeRouteId)) };
+  }
+
+  const [hasDelivery, hasRoute] = await Promise.all([
+    Delivery.exists(deliveryFilter).session(session ?? null),
+    Route.exists(routeFilter).session(session ?? null),
+  ]);
+  return Boolean(hasDelivery || hasRoute);
+};
+
+export const hasActiveAssignmentsForVehicle = async (
+  vehicleId: mongoose.Types.ObjectId | string,
+  session?: mongoose.ClientSession | null,
+  options?: { excludeDeliveryId?: mongoose.Types.ObjectId | string; excludeRouteId?: mongoose.Types.ObjectId | string }
+): Promise<boolean> => {
+  const vehicleObjId = new mongoose.Types.ObjectId(String(vehicleId));
+  const deliveryFilter: Record<string, unknown> = {
+    vehicleId: vehicleObjId,
+    status: { $in: ACTIVE_DELIVERY_STATUSES },
+  };
+  if (options?.excludeDeliveryId) {
+    deliveryFilter._id = { $ne: new mongoose.Types.ObjectId(String(options.excludeDeliveryId)) };
+  }
+
+  const routeFilter: Record<string, unknown> = {
+    vehicleId: vehicleObjId,
+    status: { $in: ACTIVE_ROUTE_STATUSES },
+  };
+  if (options?.excludeRouteId) {
+    routeFilter._id = { $ne: new mongoose.Types.ObjectId(String(options.excludeRouteId)) };
+  }
+
+  const [hasDelivery, hasRoute] = await Promise.all([
+    Delivery.exists(deliveryFilter).session(session ?? null),
+    Route.exists(routeFilter).session(session ?? null),
+  ]);
+  return Boolean(hasDelivery || hasRoute);
+};
 
 /**
  * Verifies availability and atomically claims an active available driver and idle vehicle
@@ -63,29 +123,38 @@ export const claimDispatchResources = async (
 
   const excludeFilter = excludeObjIds.length > 0 ? { _id: { $nin: excludeObjIds } } : {};
 
-  const [driverActiveConflict, vehicleActiveConflict] = await Promise.all([
-    Delivery.exists({
-      ...excludeFilter,
-      driverId: driver._id,
-      status: { $in: ACTIVE_DELIVERY_STATUSES },
-    }).session(session),
-    Delivery.exists({
-      ...excludeFilter,
-      vehicleId: vehicle._id,
-      status: { $in: ACTIVE_DELIVERY_STATUSES },
-    }).session(session),
-  ]);
+  const [driverActiveConflict, vehicleActiveConflict, driverRouteConflict, vehicleRouteConflict] =
+    await Promise.all([
+      Delivery.exists({
+        ...excludeFilter,
+        driverId: driver._id,
+        status: { $in: ACTIVE_DELIVERY_STATUSES },
+      }).session(session),
+      Delivery.exists({
+        ...excludeFilter,
+        vehicleId: vehicle._id,
+        status: { $in: ACTIVE_DELIVERY_STATUSES },
+      }).session(session),
+      Route.exists({
+        driverId: driver._id,
+        status: { $in: ACTIVE_ROUTE_STATUSES },
+      }).session(session),
+      Route.exists({
+        vehicleId: vehicle._id,
+        status: { $in: ACTIVE_ROUTE_STATUSES },
+      }).session(session),
+    ]);
 
-  if (driverActiveConflict) {
+  if (driverActiveConflict || driverRouteConflict) {
     throw new AppError(
       409,
-      `Driver '${driver.name}' is already assigned to another active delivery.`
+      `Driver '${driver.name}' is already assigned to another active delivery or route.`
     );
   }
-  if (vehicleActiveConflict) {
+  if (vehicleActiveConflict || vehicleRouteConflict) {
     throw new AppError(
       409,
-      `Vehicle '${vehicle.plateNumber}' is already assigned to another active delivery.`
+      `Vehicle '${vehicle.plateNumber}' is already assigned to another active delivery or route.`
     );
   }
 
@@ -123,18 +192,18 @@ export const claimDispatchResources = async (
 export const releaseAssignedResourcesIfUnused = async (
   driverId: unknown,
   vehicleId: unknown,
-  excludeDeliveryId: mongoose.Types.ObjectId | string,
-  session?: mongoose.ClientSession
+  excludeDeliveryId?: mongoose.Types.ObjectId | string | null,
+  session?: mongoose.ClientSession,
+  excludeRouteId?: mongoose.Types.ObjectId | string | null
 ): Promise<void> => {
-  const excludeObjId = new mongoose.Types.ObjectId(String(excludeDeliveryId));
+  const opts = {
+    excludeDeliveryId: excludeDeliveryId ?? undefined,
+    excludeRouteId: excludeRouteId ?? undefined,
+  };
 
   if (driverId && mongoose.isValidObjectId(String(driverId))) {
     const driverObjId = new mongoose.Types.ObjectId(String(driverId));
-    const stillUsedByDriver = await Delivery.exists({
-      _id: { $ne: excludeObjId },
-      driverId: driverObjId,
-      status: { $in: ACTIVE_DELIVERY_STATUSES },
-    }).session(session ?? null);
+    const stillUsedByDriver = await hasActiveAssignmentsForDriver(driverObjId, session ?? null, opts);
 
     if (!stillUsedByDriver) {
       await Driver.findOneAndUpdate(
@@ -147,11 +216,7 @@ export const releaseAssignedResourcesIfUnused = async (
 
   if (vehicleId && mongoose.isValidObjectId(String(vehicleId))) {
     const vehicleObjId = new mongoose.Types.ObjectId(String(vehicleId));
-    const stillUsedByVehicle = await Delivery.exists({
-      _id: { $ne: excludeObjId },
-      vehicleId: vehicleObjId,
-      status: { $in: ACTIVE_DELIVERY_STATUSES },
-    }).session(session ?? null);
+    const stillUsedByVehicle = await hasActiveAssignmentsForVehicle(vehicleObjId, session ?? null, opts);
 
     if (!stillUsedByVehicle) {
       await Vehicle.findOneAndUpdate(
